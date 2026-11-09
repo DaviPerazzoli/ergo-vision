@@ -1,0 +1,69 @@
+# Arquitetura
+
+## Visão geral
+
+Dois processos locais na mesma máquina:
+
+1. **Monitor** — captura webcam, estima pose, classifica anomalias, alerta, grava SQLite.
+2. **Dashboard** — servidor HTTP local mínimo que lê o mesmo banco e serve a UI no navegador.
+
+Não há nuvem. O banco é um arquivo `data/ergovision.db`.
+
+## Pastas previstas do repositório
+
+```text
+ergovision/
+  capture/          # OpenCV: webcam, resize 640x480
+  pose/             # MediaPipe Pose: landmarks
+  analysis/         # 3 anomalias + timer de 10 s
+  calibration/      # referência de proximidade por usuário
+  storage/          # SQLite: schema, leitura e escrita
+  monitor_ui/       # janela OpenCV + escolha de usuário
+  gamification/     # score, meta, streak, badges
+  dashboard_app/    # FastAPI/Uvicorn + abertura do browser
+dashboard/
+  static/           # HTML, CSS, JS da dashboard
+data/
+  ergovision.db     # criado em runtime (não versionar)
+docs/               # esta documentação
+```
+
+## Fluxo de dados
+
+```mermaid
+flowchart TD
+  webcam[Webcam] --> capture[capture OpenCV]
+  capture --> pose[pose MediaPipe]
+  pose --> analysis[analysis 3 vertentes]
+  calib[calibration do usuario] --> analysis
+  userPick[Usuario no monitor] --> storage[storage SQLite]
+  analysis --> storage
+  analysis --> alerts[Alerta visual 10s]
+  alerts --> storage
+  storage --> db[(data/ergovision.db)]
+  db --> api[dashboard_app FastAPI]
+  browser[Navegador] --> api
+  api --> staticUI[dashboard/static]
+  storage --> game[gamification]
+  game --> storage
+```
+
+## Responsabilidades por módulo
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `capture` | Abrir câmera, ler frames, redimensionar, nunca persistir imagem |
+| `pose` | Inferência MediaPipe e lista de landmarks com confiança |
+| `analysis` | Ângulos/razões, comparação com limiares, timers de persistência |
+| `calibration` | Gravar e ler `proximity_reference` ativa do usuário |
+| `storage` | Criar schema, sessões, minutos, alertas, scores |
+| `monitor_ui` | Overlay, alerta, seletor de usuário, botão calibrar |
+| `gamification` | Recalcular score/meta/streak/badges ao fechar o dia/sessão |
+| `dashboard_app` | API JSON + servir estáticos; comando único para subir |
+| `dashboard/static` | UI Hoje/Semana/Meses, seletor de usuário, gráficos |
+
+## Processos na apresentação
+
+1. Terminal A: monitor com usuário `davi` (ou `mock` só se estiver gerando seed).
+2. Terminal B: `python -m ergovision.dashboard` → abre o navegador em `http://127.0.0.1:8765`.
+3. Na página, trocar o seletor entre Mock e Davi para separar os dados na fala.

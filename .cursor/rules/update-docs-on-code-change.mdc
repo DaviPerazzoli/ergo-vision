@@ -1,0 +1,30 @@
+---
+description: Obriga atualizar a documentação em docs/ (e resumo-docs.md) a cada mudança de código do ErgoVision
+alwaysApply: true
+---
+
+# Atualizar documentação junto com o código
+
+Toda criação ou alteração de código do ErgoVision deve atualizar, **na mesma tarefa**, o markdown correspondente em `docs/`. Se o resumo da raiz ficar desatualizado, atualizar também `resumo-docs.md`.
+
+## Mapa código → documentação
+
+| Área de código | Arquivo a atualizar |
+| --- | --- |
+| `ergovision/capture/`, `ergovision/pose/` | `docs/04-pipeline-pose.md` |
+| `ergovision/analysis/`, `ergovision/calibration/` | `docs/05-anomalias.md` |
+| `ergovision/storage/` | `docs/06-persistencia.md` |
+| `ergovision/dashboard_app/`, `dashboard/static/` | `docs/07-dashboard.md` |
+| `ergovision/gamification/` | `docs/08-gamificacao.md` |
+| Novas pastas ou módulos | `docs/02-arquitetura.md` e `docs/README.md` |
+| Nova dependência | `docs/03-stack-e-bibliotecas.md` |
+| Privacidade ou limite de escopo | `docs/09-privacidade-e-limites.md` |
+| Usuários de demo, seed, roteiro de apresentação | `docs/10-apresentacao-e-dados-demo.md` |
+| Qualquer mudança que altere o que o resumo afirma | `resumo-docs.md` |
+
+## Regras
+
+- Não introduzir tabela, métrica, widget, badge, limiar, tela ou endpoint sem o trecho equivalente na docs.
+- Se a mudança for só refatoração interna sem alterar comportamento documentado, não inventar texto novo; atualize a docs apenas se a API, o schema, a UI ou a estrutura de pastas mudar.
+- Limiares e fórmulas em `docs/05-anomalias.md` devem manter a seção de fundamentação com referências; se um limiar mudar, atualize o valor e a justificativa.
+- Prefira editar o arquivo certo em vez de duplicar a mesma especificação em vários lugares; o `resumo-docs.md` resume, não substitui o detalhe.

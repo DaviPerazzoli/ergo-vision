@@ -1,0 +1,19 @@
+# Runtime / local
+data/
+*.db
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+*.log
+
+# IDE (manter .cursor/rules versionado)
+.idea/
+.vscode/
+*.swp
