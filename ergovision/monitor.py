@@ -7,33 +7,37 @@ from ergovision.storage.db import Store
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Monitor postural do ErgoVision")
-    parser.add_argument("--user", default=None, help="slug: mock ou davi")
+    parser.add_argument("--user", default=None, help="slug do usuário")
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--db", default=None)
+    notify_group = parser.add_mutually_exclusive_group()
+    notify_group.add_argument(
+        "--notify",
+        dest="notify",
+        action="store_true",
+        help="enviar notificação silenciosa nos alertas",
+    )
+    notify_group.add_argument(
+        "--no-notify",
+        dest="notify",
+        action="store_false",
+        help="não enviar notificação do sistema (padrão)",
+    )
+    parser.set_defaults(notify=False)
     args = parser.parse_args(argv)
+    if not args.user:
+        print("Informe --user <slug>. A escolha do usuário é feita na dashboard.")
+        return 2
     store = Store(args.db) if args.db else Store()
     try:
-        slug = args.user or _prompt_user(store)
-        store.user_by_slug(slug)
+        store.user_by_slug(args.user)
     finally:
         store.close()
     try:
-        return run_monitor(slug, args.db, args.camera)
+        return run_monitor(args.user, args.db, args.camera, notify=args.notify)
     except CameraError as exc:
         print(exc)
         return 1
-
-
-def _prompt_user(store: Store) -> str:
-    users = store.list_users()
-    print("Quem está na frente da câmera?")
-    for index, user in enumerate(users, start=1):
-        print(f"  {index}. {user['display_name']}")
-    while True:
-        raw = input("> ").strip()
-        if raw.isdigit() and 1 <= int(raw) <= len(users):
-            return users[int(raw) - 1]["slug"]
-        print("Escolha um número da lista.")
 
 
 if __name__ == "__main__":

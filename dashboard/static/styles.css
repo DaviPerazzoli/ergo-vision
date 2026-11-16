@@ -49,7 +49,50 @@ select, button {
   padding: 8px 12px;
 }
 button { cursor: pointer; }
+button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
 .tabs button.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+.camera-bar {
+  width: min(1100px, calc(100% - 32px));
+  margin: 8px auto 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.camera-bar strong { display: block; }
+
+.panel {
+  width: min(1100px, calc(100% - 32px));
+  margin: 8px auto 0;
+  display: grid;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.panel[hidden] { display: none; }
+.panel h2 { margin: 0; }
+.panel input[type="text"] {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 420px;
+  display: block;
+  margin-top: 4px;
+}
+.check { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+.panel-actions { display: flex; justify-content: end; gap: 8px; }
+.form-error { margin: 0; color: var(--warn); font-size: 0.9rem; }
 
 .game {
   display: flex;

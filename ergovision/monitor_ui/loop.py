@@ -9,13 +9,19 @@ from ergovision.analysis.smooth import EmaSmoother
 from ergovision.calibration import calibrate, current_reference
 from ergovision.capture.camera import open_camera, read_frame
 from ergovision.gamification.rules import apply_streak, load_day_stats, recompute_user
+from ergovision.monitor_ui.notify import notify_alert
 from ergovision.monitor_ui.overlay import close_window, draw_overlay, show
 from ergovision.paths import RUN_DIR
 from ergovision.pose.landmarker import PoseEstimator
 from ergovision.storage.db import Store, iso_now
 
 
-def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
+def run_monitor(
+    user_slug: str,
+    db_path=None,
+    camera_index: int = 0,
+    notify: bool = False,
+) -> int:
     store = Store(db_path)
     user = store.user_by_slug(user_slug)
     user_id = int(user["id"])
@@ -61,7 +67,7 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
                     ("proximity", metrics.proximity_bad),
                 ):
                     event = tracker.update(anomaly, is_bad, now)
-                    _apply_event(store, session_id, open_alerts, event)
+                    _apply_event(store, session_id, open_alerts, event, notify=notify)
                     if event is not None and bucket is not None and isinstance(event, AlertStart):
                         bucket.note_alert()
                     if is_bad:
@@ -69,7 +75,7 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
             else:
                 for anomaly in ANOMALIES:
                     event = tracker.update(anomaly, None, now)
-                    _apply_event(store, session_id, open_alerts, event)
+                    _apply_event(store, session_id, open_alerts, event, notify=notify)
 
             key = minute_key(now.isoformat(timespec="seconds"))
             if bucket is None or bucket.minute_start != key:
@@ -104,7 +110,7 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
         if bucket is not None and bucket.seconds_monitored > 0:
             store.upsert_minute(session_id, bucket.as_row())
         for event in tracker.close_all(now):
-            _apply_event(store, session_id, open_alerts, event)
+            _apply_event(store, session_id, open_alerts, event, notify=notify)
         store.end_session(session_id, iso_now(now))
         recompute_user(store.conn, user_id, now)
         if pose is not None:
@@ -115,13 +121,22 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
         pid_path.unlink(missing_ok=True)
 
 
-def _apply_event(store: Store, session_id: int, open_alerts: dict[str, int], event) -> None:
+def _apply_event(
+    store: Store,
+    session_id: int,
+    open_alerts: dict[str, int],
+    event,
+    notify: bool = False,
+) -> None:
     if isinstance(event, AlertStart):
         open_alerts[event.anomaly] = store.insert_alert(
             session_id,
             event.anomaly,
             event.started_at.replace(microsecond=0).isoformat(timespec="seconds"),
         )
+        if notify:
+            label = ANOMALY_LABELS.get(event.anomaly, event.anomaly)
+            notify_alert("ErgoVision", f"Alerta: {label}. Ajuste a postura.")
     elif isinstance(event, AlertEnd):
         alert_id = open_alerts.pop(event.anomaly, None)
         if alert_id is not None:
@@ -163,8 +178,12 @@ def _lines(metrics, alerting, open_alerts, corrected, fps, score, reference) -> 
     asym = _metric("Assimetria", metrics.shoulder_asymmetry_bad, metrics.shoulder_asymmetry_deg, "°")
     if reference is None or not reference.has_shoulder_elevation:
         elev = "Ombros elev.: não calibrado"
+    elif metrics.ear_shoulder_ratio is None or reference.ear_shoulder_ratio is None:
+        elev = "Ombros elev.: —"
     else:
-        elev = _metric("Ombros elev.", metrics.shoulder_elevation_bad, metrics.ear_shoulder_ratio, "")
+        pct = 100.0 * metrics.ear_shoulder_ratio / float(reference.ear_shoulder_ratio)
+        state = "ruim" if metrics.shoulder_elevation_bad else "ok"
+        elev = f"Ombros elev.: {state} ({pct:.0f}% da calibração)"
 
     if reference is None:
         proximity = "Proximidade: não calibrado"

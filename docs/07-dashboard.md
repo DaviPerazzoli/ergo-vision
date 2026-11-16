@@ -2,41 +2,59 @@
 
 ## Como sobe
 
-O caminho simples é `./up` na raiz, que sobe este servidor junto com o monitor. Sozinha:
+A dashboard é a **porta de entrada** da aplicação. O caminho simples:
+
+```bash
+./up
+```
+
+Só sobe o servidor e abre o navegador. A câmera **não** inicia sozinha.
+
+Sozinha:
 
 ```bash
 python -m ergovision.dashboard
 ```
 
 - FastAPI/Uvicorn em `http://127.0.0.1:8765`.
-- Abre o navegador (o `./up` usa `--no-browser` e abre a página uma vez).
 - Lê `data/ergovision.db` no servidor (mesmo arquivo do monitor).
 - Front estático em `dashboard/static/` consome endpoints JSON.
-- `./down` encerra o processo.
+- `./down` encerra dashboard e monitor (se a câmera tiver sido ligada pela página).
 
 Não usar sql.js, file picker de `.db` nem hospedagem remota.
 
-## Estados da UI
-
-### Sem banco / banco vazio
-
-Mensagem clara: ainda não há dados (ou o arquivo não existe). Orientar a rodar o monitor ou o seed.
-
-### Com dados
+## Usuários na página
 
 Barra superior:
 
-- título ErgoVision;
-- seletor de usuário (`display_name` de `users`);
-- abas **Hoje | Semana | Meses**;
-- botão Atualizar (refaz as queries).
+- seletor de usuário (`display_name`);
+- **Novo** — modal com um nome; `POST /api/users` cria `kind=real` e gera `slug` único;
+- **Renomear** — muda só o nome (`PATCH /api/users/{id}`); o `slug` permanece;
+- **Excluir** — confirma e apaga o usuário e o histórico dele (`DELETE /api/users/{id}`).
 
-Faixa de gamificação (usuário selecionado):
+Mock e Davi só são inseridos quando a tabela `users` está vazia (banco novo). Se alguém apagar um deles, não voltam sozinhos.
 
-- score do período (regra em `08-gamificacao.md`);
-- streak atual (dias);
-- meta do dia (atingida ou não + % atual do dia);
-- badges conquistados.
+## Câmera pela página
+
+Faixa **Iniciar câmera** / **Parar câmera**:
+
+1. O select define quem está na frente da câmera.
+2. **Iniciar câmera** abre um passo com a opção **Enviar notificações nos alertas** (padrão desligado).
+3. `POST /api/monitor/start` com `{ user_id, notify }` sobe o processo OpenCV em segundo plano.
+4. O texto `ALERTA` na janela da câmera aparece sempre; a notificação silenciosa do sistema só sai se `notify` for verdadeiro.
+5. **Parar câmera** ou `q` na janela OpenCV encerra o monitor.
+
+Um segundo start enquanto o monitor está no ar responde **409**.
+
+## Estados da UI
+
+### Sem métricas no período
+
+Mensagem clara. No Mock, abrir Semana ou Meses. Em usuário real, iniciar a câmera primeiro.
+
+### Com dados
+
+Abas **Hoje | Semana | Meses**, botão Atualizar, faixa de gamificação, cards, gráficos e tabela de alertas — filtrados pelo usuário do select.
 
 ## Cards do período
 
@@ -50,21 +68,23 @@ Faixa de gamificação (usuário selecionado):
 
 ## Gráficos e tabela
 
-1. **Barras por anomalia** — tempo inadequado de inclinação lateral, inclinação à frente, assimetria, ombros elevados e proximidade no período.
-2. **Distribuição temporal** — Hoje e Semana: % boa postura por hora do dia; Meses: por semana.
-3. **Tendência** — Hoje: % do dia vs média da semana do mesmo usuário; Semana: um ponto por dia; Meses: um ponto por semana.
-4. **Últimos alertas** — até 20 linhas (hora, tipo, duração) no período.
+1. **Barras por anomalia** — tempo inadequado das cinco anomalias no período.
+2. **Distribuição temporal** — Hoje e Semana: % boa postura por hora; Meses: por semana.
+3. **Tendência** — Hoje: % do dia vs média da semana; Semana: por dia; Meses: por semana.
+4. **Últimos alertas** — até 20 linhas (hora, tipo, duração).
 
-Trocar usuário ou período só refaz consultas. Não há tela de comparação lado a lado entre usuários (a troca no seletor já separa a narrativa da apresentação).
-
-## API mínima prevista
-
-Contratos a detalhar na implementação; nomes sugeridos:
+## API
 
 - `GET /api/users`
+- `POST /api/users` — `{ display_name }`
+- `PATCH /api/users/{id}` — `{ display_name }`
+- `DELETE /api/users/{id}`
+- `GET /api/monitor/status`
+- `POST /api/monitor/start` — `{ user_id, notify }`
+- `POST /api/monitor/stop`
 - `GET /api/summary?user_id=&period=today|week|months`
 - `GET /api/anomalies?user_id=&period=`
-- `GET /api/hourly?user_id=&period=` (ou weekly para meses)
+- `GET /api/distribution?user_id=&period=`
 - `GET /api/trend?user_id=&period=`
 - `GET /api/alerts?user_id=&period=&limit=20`
 - `GET /api/gamification?user_id=`

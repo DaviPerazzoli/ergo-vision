@@ -92,15 +92,15 @@ Raine & Twomey (1997): desnível médio ≈ 1°, DP ≈ 2,2° em assintomáticos
 
 ### Métrica
 
-Razão `distância_vertical_média(orelha, ombro) / largura_ombros` em **pixels da imagem**, comparada com a calibração. O esqueleto world 3D quase não encolhe nesse gesto; a foto da webcam sim. Quando os dois ombros sobem em direção às orelhas (ex.: headphone), a razão encolhe; a assimetria L/R sozinha não vê isso.
+Razão `distância_vertical_média(nariz, ombros) / largura_ombros` em **pixels da imagem**, comparada com a calibração. O nariz não sobe com o headphone; o ponto de ombro do MediaPipe sobe pouco sozinho. Quando os dois ombros sobem na foto, a distância nariz–ombro encolhe. Inclinar para a frente não encolhe essa razão na imagem (em geral afasta o nariz).
 
 ### Limiar
 
-**Inadequado se `razão_atual ≤ 0,92 × razão_calibrada`** (encolhe ≥8%). Sem calibração, inativa.
+**Inadequado se `razão_atual ≤ 0,96 × razão_calibrada`** (encolhe ≥4%). Sem calibração, inativa. O overlay mostra a porcentagem da calibração.
 
 ### Fundamentação
 
-OSHA e HSE pedem ombros **relaxados**, não elevados/encolhidos, sem um grau universal. CCOHS associa apoiar o braço alto demais a ombros encolhidos. O 8% é corte de engenharia relativo à postura neutra da pessoa na imagem.
+OSHA e HSE pedem ombros **relaxados**, não elevados/encolhidos, sem um grau universal. CCOHS associa apoiar o braço alto demais a ombros encolhidos. O 4% é corte de engenharia relativo à postura neutra da pessoa na imagem.
 
 **Referências:** https://www.hse.gov.uk/MSD/dse/good-posture.htm ; checklist OSHA acima; CCOHS office ergonomics.
 
@@ -137,7 +137,7 @@ Antes do limiar, `forward_lean` e a razão orelha–ombro passam por média expo
 | `head_lateral` | `\|ângulo\| > 20°` | Não |
 | `forward_lean` | desvio ≥ 8° à frente do zero | Sim |
 | `shoulder_asymmetry` | `\|desnível\| > 5°` | Não |
-| `shoulder_elevation` | razão ≤ 0,92 × referência (imagem) | Sim |
+| `shoulder_elevation` | razão nariz–ombro ≤ 0,96 × referência (imagem) | Sim |
 | `proximity` | ratio ≥ 1,35 | Sim |
 
 Constantes no código: `HEAD_LATERAL_DEG`, `FORWARD_LEAN_DELTA_DEG`, `SHOULDER_ASYMMETRY_DEG`, `SHOULDER_RAISE_RATIO`, `PROXIMITY_RATIO`, `ALERT_PERSISTENCE_S = 10`, `SMOOTH_HALF_LIFE_S = 0.5`.

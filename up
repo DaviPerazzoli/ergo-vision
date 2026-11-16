@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe a dashboard em segundo plano e abre o monitor.
+# Sobe a dashboard (porta de entrada). A câmera inicia pela página.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .run data
@@ -13,14 +13,6 @@ source .venv/bin/activate
 python -m pip install -q -r requirements.txt
 python -m ergovision.assets
 python -m ergovision.seed
-
-cleanup() {
-  if [[ -f .run/dashboard.pid ]]; then
-    kill "$(cat .run/dashboard.pid)" 2>/dev/null || true
-    rm -f .run/dashboard.pid
-  fi
-}
-trap cleanup INT TERM
 
 # Sempre reinicia a dashboard para o schema e o JS acompanharem o código.
 if [[ -f .run/dashboard.pid ]]; then
@@ -51,7 +43,5 @@ webbrowser.open("http://127.0.0.1:8765")
 PY
 
 echo "Dashboard: http://127.0.0.1:8765"
-echo "No monitor: c calibra a postura neutra, q sai."
-python -m ergovision.monitor "$@"
-echo "Monitor encerrado. A dashboard continua em http://127.0.0.1:8765"
-echo "Para parar a dashboard: ./down"
+echo "Na página: escolha o usuário e Iniciar câmera (com ou sem notificações)."
+echo "Para parar tudo: ./down"

@@ -8,7 +8,7 @@
 
 Unidade temporal principal do histórico: **minuto** (`minute_stats`), não frame.
 
-Schema version: `PRAGMA user_version = 3`. Bancos v1 são migrados ao abrir (renomeia anomalias `neck`→`head_lateral`, `shoulders`→`shoulder_asymmetry` e acrescenta colunas novas). Na v3, a calibração ativa perde o zero da inclinação e a razão orelha–ombro (troca de unidade 3D→pixels); a proximidade permanece. Nova tecla `c` grava os dois de novo.
+Schema version: `PRAGMA user_version = 4`. Bancos v1 são migrados ao abrir (renomeia anomalias `neck`→`head_lateral`, `shoulders`→`shoulder_asymmetry` e acrescenta colunas novas). Na v3, a calibração ativa perde o zero da inclinação e a razão de elevação (troca 3D→pixels). Na v4, só a razão de elevação é zerada de novo (orelha–ombro → nariz–ombro); inclinação e proximidade permanecem. Nova tecla `c` grava a razão nova.
 
 ## Tabelas
 
@@ -17,12 +17,12 @@ Schema version: `PRAGMA user_version = 3`. Bancos v1 são migrados ao abrir (ren
 | Coluna | Tipo | Notas |
 | --- | --- | --- |
 | `id` | INTEGER PK | |
-| `slug` | TEXT UNIQUE NOT NULL | `mock`, `davi` |
-| `display_name` | TEXT NOT NULL | Nome na UI |
+| `slug` | TEXT UNIQUE NOT NULL | Gerado a partir do nome; estáveis: `mock`, `davi` |
+| `display_name` | TEXT NOT NULL | Nome na UI (editável) |
 | `kind` | TEXT NOT NULL | `real` ou `mock` |
 | `created_at` | TEXT NOT NULL | ISO local |
 
-Seed inicial cria os dois usuários de demonstração.
+Em banco novo (tabela `users` vazia), o seed cria Mock e Davi. Usuários novos vêm da dashboard (`kind=real`). Renomear muda só `display_name`. Excluir remove sessões, minutos, alertas, calibração, scores e badges daquele `user_id`.
 
 ### `sessions`
 
@@ -84,7 +84,7 @@ Os segundos “ruins” **podem se sobrepor**. Não formam partição de 100%.
 | `forward_lean_zero_deg` | REAL NULL | Ângulo sagital zerado na calibração |
 | `forward_axis_x` | REAL NULL | Eixo “para a câmera” (xz) |
 | `forward_axis_z` | REAL NULL | |
-| `ear_shoulder_ratio` | REAL NULL | Razão orelha–ombro neutra |
+| `ear_shoulder_ratio` | REAL NULL | Razão nariz–ombro neutra (nome histórico da coluna) |
 | `is_active` | INTEGER NOT NULL | 1 = vigente; no máximo uma ativa por usuário |
 
 Calibrações antigas só com `proximity_reference` deixam inclinação à frente e ombros elevados inativos até nova tecla `c`.

@@ -97,20 +97,20 @@ def forward_lean_deg(
     return math.degrees(math.atan2(forward, vy))
 
 
-def ear_shoulder_ratio(
-    left_ear: Point,
-    right_ear: Point,
+def nose_shoulder_ratio(
+    nose: Point,
     left_shoulder: Point,
     right_shoulder: Point,
 ) -> float:
-    """Distância vertical média orelha–ombro (pixels) / largura dos ombros.
+    """Distância vertical média nariz–ombro (pixels) / largura dos ombros.
 
-    Usa a imagem, não o world 3D: o esqueleto em metros quase não encolhe
-    quando o ombro sobe na foto da webcam.
+    O nariz não sobe com o headphone; quando os ombros sobem na foto, a
+    distância encolhe. Usa só a imagem.
     """
     span = shoulder_span_px(left_shoulder, right_shoulder)
     if span < 1e-6:
         return 0.0
-    left_dist = abs(left_ear.y - left_shoulder.y)
-    right_dist = abs(right_ear.y - right_shoulder.y)
-    return ((left_dist + right_dist) / 2.0) / span
+    mid_y = (left_shoulder.y + right_shoulder.y) / 2.0
+    return abs(nose.y - mid_y) / span
+
+

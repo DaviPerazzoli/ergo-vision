@@ -19,7 +19,7 @@ Biblioteca clássica de visão. No ErgoVision:
 - entrega frames BGR;
 - redimensiona para 640×480;
 - desenha esqueleto, textos de alerta e score;
-- mostra a janela do monitor.
+- mostra a janela do monitor sem a barra de botões do Qt (`WINDOW_GUI_NORMAL`).
 
 Não classifica postura. Não treina modelo.
 

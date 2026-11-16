@@ -1,11 +1,11 @@
 from ergovision.analysis.geometry import (
     Point,
     Point3D,
-    ear_shoulder_ratio,
     forward_axis_xz,
     forward_lean_deg,
     head_lateral_deg,
     neck_angle_deg,
+    nose_shoulder_ratio,
     shoulder_tilt_deg,
 )
 from ergovision.analysis.metrics import CalibrationRef, Landmark, PosePoints, evaluate_pose
@@ -53,7 +53,7 @@ def test_thresholds_match_docs():
     assert SHOULDER_ASYMMETRY_DEG == 5
     assert SHOULDER_TILT_DEG == 5
     assert FORWARD_LEAN_DELTA_DEG == 8
-    assert SHOULDER_RAISE_RATIO == 0.92
+    assert SHOULDER_RAISE_RATIO == 0.96
     assert PROXIMITY_RATIO == 1.35
 
 
@@ -61,7 +61,7 @@ def test_forward_lean_increases_when_head_moves_toward_camera():
     shoulders = Point3D(0.0, 0.0, 0.0)
     upright = Point3D(0.0, 0.20, 0.0)
     hunched = Point3D(0.0, 0.18, -0.08)
-    axis = (0.0, -1.0)  # nariz mais perto = z menor
+    axis = (0.0, -1.0)
     assert abs(forward_lean_deg(shoulders, upright, axis)) < 1
     assert forward_lean_deg(shoulders, hunched, axis) > 20
 
@@ -73,22 +73,21 @@ def test_forward_axis_follows_nose():
     assert axis[1] < 0
 
 
-def test_ear_shoulder_ratio_drops_when_shoulders_rise_in_image():
+def test_nose_shoulder_ratio_drops_when_shoulders_rise():
+    nose = Point(200, 30)
     left_s = Point(100, 120)
     right_s = Point(300, 120)
-    left_ear = Point(100, 40)
-    right_ear = Point(300, 40)
-    relaxed = ear_shoulder_ratio(left_ear, right_ear, left_s, right_s)
-    shrugged = ear_shoulder_ratio(left_ear, right_ear, Point(100, 100), Point(300, 100))
+    relaxed = nose_shoulder_ratio(nose, left_s, right_s)
+    shrugged = nose_shoulder_ratio(nose, Point(100, 100), Point(300, 100))
     assert shrugged < relaxed * SHOULDER_RAISE_RATIO
 
 
-def _pose(ear_y=40, shoulder_y=120, right_y=None, span=200, world=False, lean_z=0.0):
+def _pose(ear_y=40, nose_y=30, shoulder_y=120, right_y=None, span=200, world=False, lean_z=0.0):
     right_y = shoulder_y if right_y is None else right_y
     points = PosePoints(
         left_ear=Landmark(100, ear_y),
         right_ear=Landmark(100 + span, ear_y),
-        nose=Landmark(100 + span / 2, ear_y - 10),
+        nose=Landmark(100 + span / 2, nose_y),
         left_shoulder=Landmark(100, shoulder_y),
         right_shoulder=Landmark(100 + span, right_y),
     )
@@ -109,13 +108,13 @@ def _pose(ear_y=40, shoulder_y=120, right_y=None, span=200, world=False, lean_z=
 
 
 def test_good_posture_within_thresholds():
-    # ear 40, shoulder 120, span 200 → razão 0.4
+    # nose 30, shoulder 120, span 200 → razão 0.45
     calib = CalibrationRef(
         proximity_reference=200,
         forward_lean_zero_deg=0.0,
         forward_axis_x=0.0,
         forward_axis_z=-1.0,
-        ear_shoulder_ratio=0.4,
+        ear_shoulder_ratio=0.45,
     )
     metrics = evaluate_pose(_pose(world=True), calib)
     assert metrics.pose_valid
@@ -144,7 +143,6 @@ def test_head_lateral_above_20_is_bad():
 
 def test_forward_lean_bad_at_eight_degrees_delta():
     upright = _pose(world=True, lean_z=0.0)
-    # lean_z=-0.028 com vy≈0.18 → ~8.8° de desvio
     hunched = _pose(world=True, lean_z=-0.028)
     without = evaluate_pose(hunched, None)
     assert without.forward_lean_bad is None
@@ -154,7 +152,7 @@ def test_forward_lean_bad_at_eight_degrees_delta():
         forward_lean_zero_deg=zero.raw_forward_lean_deg or 0.0,
         forward_axis_x=0.0,
         forward_axis_z=-1.0,
-        ear_shoulder_ratio=0.4,
+        ear_shoulder_ratio=0.45,
     )
     bad = evaluate_pose(hunched, calib)
     assert bad.forward_lean_delta_deg is not None
@@ -162,10 +160,12 @@ def test_forward_lean_bad_at_eight_degrees_delta():
     assert bad.forward_lean_bad is True
 
 
-def test_shoulder_elevation_bad_when_image_ratio_shrinks_eight_percent():
-    relaxed = _pose(ear_y=40, shoulder_y=120, world=True)
-    # distância 80 → 73.6 (8% a menos): shoulder_y = 40 + 73.6
-    shrugged = _pose(ear_y=40, shoulder_y=113.6, world=True)
+def test_shoulder_elevation_bad_at_four_percent_shrink():
+    relaxed = _pose(nose_y=30, shoulder_y=120, world=True)
+    # distância 90 → 85.5 (~5% a menos, além do corte 4%)
+    shrugged = _pose(nose_y=30, shoulder_y=115.5, world=True)
+    # ~3% a menos: 90 * 0.97 = 87.3
+    still_ok = _pose(nose_y=30, shoulder_y=117.3, world=True)
     base = evaluate_pose(relaxed, None)
     calib = CalibrationRef(
         proximity_reference=200,
@@ -174,9 +174,12 @@ def test_shoulder_elevation_bad_when_image_ratio_shrinks_eight_percent():
         forward_axis_z=-1.0,
         ear_shoulder_ratio=base.raw_ear_shoulder_ratio,
     )
-    metrics = evaluate_pose(shrugged, calib)
-    assert metrics.shoulder_elevation_bad is True
-    assert metrics.ear_shoulder_ratio <= calib.ear_shoulder_ratio * SHOULDER_RAISE_RATIO
+    bad = evaluate_pose(shrugged, calib)
+    assert bad.shoulder_elevation_bad is True
+    assert bad.ear_shoulder_ratio <= calib.ear_shoulder_ratio * SHOULDER_RAISE_RATIO
+    ok = evaluate_pose(still_ok, calib)
+    assert ok.shoulder_elevation_bad is False
+    assert ok.ear_shoulder_ratio > calib.ear_shoulder_ratio * SHOULDER_RAISE_RATIO
 
 
 def test_proximity_uses_calibration_ratio():

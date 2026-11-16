@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from ergovision.analysis.geometry import (
     Point,
     Point3D,
-    ear_shoulder_ratio,
     forward_axis_xz,
     forward_lean_deg,
     head_lateral_deg,
     midpoint,
     midpoint3,
+    nose_shoulder_ratio,
     shoulder_span_px,
     shoulder_tilt_deg,
 )
@@ -177,8 +177,7 @@ def capture_calibration(points: PosePoints, proximity_scale: float) -> Calibrati
         return None
     left = points.left_shoulder if points.left_shoulder and points.left_shoulder.usable() else None
     right = points.right_shoulder if points.right_shoulder and points.right_shoulder.usable() else None
-    left_ear = points.left_ear if points.left_ear and points.left_ear.usable() else None
-    right_ear = points.right_ear if points.right_ear and points.right_ear.usable() else None
+    nose = points.nose if points.nose and points.nose.usable() else None
     if left is None or right is None:
         return CalibrationRef(proximity_reference=proximity_scale)
 
@@ -206,13 +205,8 @@ def capture_calibration(points: PosePoints, proximity_scale: float) -> Calibrati
             axis_x, axis_z = axis
 
     elev = None
-    if left_ear is not None and right_ear is not None:
-        elev = ear_shoulder_ratio(
-            left_ear.as_point(),
-            right_ear.as_point(),
-            left.as_point(),
-            right.as_point(),
-        )
+    if nose is not None:
+        elev = nose_shoulder_ratio(nose.as_point(), left.as_point(), right.as_point())
         if elev <= 0:
             elev = None
 
@@ -306,15 +300,9 @@ def evaluate_pose(
                     lean_delta = lean - float(calibration.forward_lean_zero_deg)
                     lean_bad = lean_delta >= FORWARD_LEAN_DELTA_DEG
 
-    left_ear_img = points.left_ear if points.left_ear and points.left_ear.usable() else None
-    right_ear_img = points.right_ear if points.right_ear and points.right_ear.usable() else None
-    if left_ear_img is not None and right_ear_img is not None:
-        raw_elev = ear_shoulder_ratio(
-            left_ear_img.as_point(),
-            right_ear_img.as_point(),
-            left.as_point(),
-            right.as_point(),
-        )
+    nose_img = points.nose if points.nose and points.nose.usable() else None
+    if nose_img is not None:
+        raw_elev = nose_shoulder_ratio(nose_img.as_point(), left.as_point(), right.as_point())
         elev = raw_elev
         if smoother is not None:
             elev = smoother.update("ear_shoulder_ratio", raw_elev, dt)

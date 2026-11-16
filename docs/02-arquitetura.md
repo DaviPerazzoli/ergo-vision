@@ -4,8 +4,8 @@
 
 Dois processos locais na mesma máquina:
 
-1. **Monitor** — captura webcam, estima pose, classifica anomalias, alerta, grava SQLite.
-2. **Dashboard** — servidor HTTP local mínimo que lê o mesmo banco e serve a UI no navegador.
+1. **Dashboard** — porta de entrada: usuários, métricas e botão para iniciar/parar a câmera (mesmo processo HTTP).
+2. **Monitor** — captura webcam, estima pose, classifica anomalias, alerta, grava SQLite.
 
 Não há nuvem. O banco é um arquivo `data/ergovision.db`.
 
@@ -57,16 +57,16 @@ flowchart TD
 | `analysis` | Ângulos/razões, comparação com limiares, timers de persistência |
 | `calibration` | Gravar e ler a postura neutra ativa (zero da inclinação, razão orelha–ombro, proximidade) |
 | `storage` | Criar schema, sessões, minutos, alertas, scores |
-| `monitor_ui` | Overlay, alerta, seletor de usuário, botão calibrar |
+| `monitor_ui` | Overlay, alerta, notificação opcional, janela da câmera |
 | `gamification` | Recalcular score/meta/streak/badges ao fechar o dia/sessão |
-| `dashboard_app` | API JSON + servir estáticos; comando único para subir |
-| `dashboard/static` | UI Hoje/Semana/Meses, seletor de usuário, gráficos |
+| `dashboard_app` | API JSON, CRUD de usuários, start/stop do monitor |
+| `dashboard/static` | Porta de entrada: usuários, câmera, Hoje/Semana/Meses |
 
 ## Como sobe
 
 Na raiz do repositório:
 
-- `./up` cria o ambiente, sobe a dashboard em `http://127.0.0.1:8765` e abre o monitor.
-- `./down` encerra os dois. `q` na janela do monitor encerra só o monitor; a dashboard continua no ar.
+- `./up` cria o ambiente e sobe a dashboard em `http://127.0.0.1:8765` (a câmera inicia pela página).
+- `./down` encerra dashboard e monitor. `q` na janela do monitor encerra só a câmera.
 
-Para a apresentação em dois terminais, com o ambiente já ativo: `python -m ergovision.dashboard` e `python -m ergovision.monitor --user davi`. Na página, o seletor troca Mock e Davi.
+Na página: seletor de usuário, Novo/Renomear/Excluir, Iniciar câmera (com opção de notificação).

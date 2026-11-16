@@ -1,11 +1,13 @@
+import re
 import sqlite3
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
 from ergovision.analysis.metrics import CalibrationRef
 from ergovision.paths import DB_PATH
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -240,6 +242,22 @@ def _invalidate_pixel_elevation_calibration(conn: sqlite3.Connection) -> None:
     )
 
 
+def _invalidate_nose_elevation_ratio(conn: sqlite3.Connection) -> None:
+    """v4: elevação passa de orelha–ombro para nariz–ombro. Só zera essa razão.
+
+    Inclinação à frente e proximidade já calibradas permanecem.
+    """
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "calibration" not in tables:
+        return
+    cols = _columns(conn, "calibration")
+    if "ear_shoulder_ratio" not in cols:
+        return
+    conn.execute(
+        "UPDATE calibration SET ear_shoulder_ratio = NULL WHERE is_active = 1"
+    )
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     version = int(conn.execute("PRAGMA user_version").fetchone()[0])
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -257,23 +275,44 @@ def migrate(conn: sqlite3.Connection) -> None:
                 _upgrade_from_v1(conn)
     if version < 3:
         _invalidate_pixel_elevation_calibration(conn)
+    if version < 4:
+        _invalidate_nose_elevation_ratio(conn)
     if version < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()
 
 
 def ensure_users(conn: sqlite3.Connection) -> None:
+    """Insere Mock e Davi só quando a tabela de usuários está vazia."""
+    count = int(conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"])
+    if count > 0:
+        return
     created = iso_now()
     for slug, name, kind in DEMO_USERS:
         conn.execute(
             """
             INSERT INTO users (slug, display_name, kind, created_at)
             VALUES (?, ?, ?, ?)
-            ON CONFLICT(slug) DO NOTHING
             """,
             (slug, name, kind, created),
         )
     conn.commit()
+
+
+def slugify_name(name: str) -> str:
+    normalized = unicodedata.normalize("NFKD", name)
+    ascii_name = normalized.encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    return slug or "usuario"
+
+
+def unique_slug(conn: sqlite3.Connection, base: str) -> str:
+    candidate = base
+    index = 2
+    while conn.execute("SELECT 1 FROM users WHERE slug = ?", (candidate,)).fetchone():
+        candidate = f"{base}-{index}"
+        index += 1
+    return candidate
 
 
 class Store:
@@ -294,6 +333,71 @@ class Store:
 
     def list_users(self) -> list[sqlite3.Row]:
         return list(self.conn.execute("SELECT * FROM users ORDER BY display_name"))
+
+    def user_by_id(self, user_id: int) -> sqlite3.Row:
+        row = self.conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
+            raise KeyError(user_id)
+        return row
+
+    def create_user(self, display_name: str, kind: str = "real") -> sqlite3.Row:
+        name = display_name.strip()
+        if not name:
+            raise ValueError("nome vazio")
+        if kind not in {"real", "mock"}:
+            raise ValueError("kind inválido")
+        base = slugify_name(name)
+        slug = unique_slug(self.conn, base)
+        cur = self.conn.execute(
+            """
+            INSERT INTO users (slug, display_name, kind, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (slug, name, kind, iso_now()),
+        )
+        self.conn.commit()
+        return self.user_by_id(int(cur.lastrowid))
+
+    def rename_user(self, user_id: int, display_name: str) -> sqlite3.Row:
+        name = display_name.strip()
+        if not name:
+            raise ValueError("nome vazio")
+        self.user_by_id(user_id)
+        self.conn.execute(
+            "UPDATE users SET display_name = ? WHERE id = ?",
+            (name, user_id),
+        )
+        self.conn.commit()
+        return self.user_by_id(user_id)
+
+    def delete_user(self, user_id: int) -> None:
+        self.user_by_id(user_id)
+        session_ids = [
+            int(row["id"])
+            for row in self.conn.execute(
+                "SELECT id FROM sessions WHERE user_id = ?",
+                (user_id,),
+            )
+        ]
+        if session_ids:
+            placeholders = ",".join("?" * len(session_ids))
+            self.conn.execute(
+                f"DELETE FROM minute_stats WHERE session_id IN ({placeholders})",
+                session_ids,
+            )
+            self.conn.execute(
+                f"DELETE FROM alerts WHERE session_id IN ({placeholders})",
+                session_ids,
+            )
+            self.conn.execute(
+                f"DELETE FROM sessions WHERE id IN ({placeholders})",
+                session_ids,
+            )
+        self.conn.execute("DELETE FROM calibration WHERE user_id = ?", (user_id,))
+        self.conn.execute("DELETE FROM daily_scores WHERE user_id = ?", (user_id,))
+        self.conn.execute("DELETE FROM badges_earned WHERE user_id = ?", (user_id,))
+        self.conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        self.conn.commit()
 
     def session_count(self, user_id: int) -> int:
         row = self.conn.execute(

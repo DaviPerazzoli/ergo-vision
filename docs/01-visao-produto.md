@@ -10,7 +10,7 @@ Protótipo local em Python que:
 
 1. Estima pose com MediaPipe a partir da webcam.
 2. Detecta cinco anomalias: inclinação lateral da cabeça, inclinação para a frente, assimetria dos ombros, ombros elevados e proximidade excessiva da tela.
-3. Emite alerta visual quando a condição inadequada persiste por 10 segundos.
+3. Emite alerta visual na janela quando a condição inadequada persiste por 10 segundos; a notificação silenciosa do sistema é opcional ao iniciar a câmera.
 4. Grava métricas agregadas em SQLite, separadas por usuário simples (sem senha).
 5. Mostra histórico em uma dashboard local (Hoje / Semana / Meses).
 6. Aplica gamificação leve (score, meta, streak, badges) para a apresentação.

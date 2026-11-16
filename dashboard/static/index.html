@@ -16,6 +16,9 @@
       <label>Usuário
         <select id="user"></select>
       </label>
+      <button type="button" id="user-new">Novo</button>
+      <button type="button" id="user-rename">Renomear</button>
+      <button type="button" id="user-delete">Excluir</button>
       <div class="tabs" role="tablist">
         <button type="button" data-period="today" class="active">Hoje</button>
         <button type="button" data-period="week">Semana</button>
@@ -25,8 +28,46 @@
     </div>
   </header>
 
+  <section class="camera-bar">
+    <div>
+      <strong id="camera-status">Câmera parada</strong>
+      <p class="hint">Escolha quem está na frente da câmera no select acima e inicie por aqui.</p>
+    </div>
+    <div class="controls">
+      <button type="button" id="camera-start" class="primary">Iniciar câmera</button>
+      <button type="button" id="camera-stop" disabled>Parar câmera</button>
+    </div>
+  </section>
+
+  <section id="user-panel" class="panel" hidden>
+    <h2 id="user-panel-title">Novo usuário</h2>
+    <label>Nome
+      <input id="user-name" type="text" maxlength="80" autocomplete="off">
+    </label>
+    <p id="user-panel-error" class="form-error" hidden></p>
+    <div class="panel-actions">
+      <button type="button" id="user-cancel">Cancelar</button>
+      <button type="button" class="primary" id="user-save">Salvar</button>
+    </div>
+  </section>
+
+  <section id="camera-panel" class="panel" hidden>
+    <h2>Iniciar câmera</h2>
+    <p class="hint" id="camera-user-label">Usuário: —</p>
+    <label class="check">
+      <input id="camera-notify" type="checkbox">
+      Enviar notificações nos alertas
+    </label>
+    <p class="hint">O aviso na janela da câmera aparece sempre. A notificação do sistema fica opcional e sem som.</p>
+    <p id="camera-panel-error" class="form-error" hidden></p>
+    <div class="panel-actions">
+      <button type="button" id="camera-cancel">Cancelar</button>
+      <button type="button" class="primary" id="camera-confirm">Iniciar</button>
+    </div>
+  </section>
+
   <section id="game" class="game" hidden></section>
-  <p id="empty" class="empty" hidden>Ainda não há métricas neste período. No Mock, abra Semana ou Meses. No Davi, rode o monitor primeiro.</p>
+  <p id="empty" class="empty" hidden>Ainda não há métricas neste período. No Mock, abra Semana ou Meses. Em um usuário real, inicie a câmera primeiro.</p>
   <section id="content" hidden>
     <section id="cards" class="cards"></section>
     <section class="charts">
@@ -51,6 +92,7 @@
       </table>
     </section>
   </section>
+
   <script src="/app.js"></script>
 </body>
 </html>
