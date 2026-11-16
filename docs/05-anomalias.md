@@ -76,7 +76,7 @@ em que `escala_atual` é um tamanho aparente da cabeça/ombros no frame (ex.: di
 
 **Inadequado se `proximity_ratio ≥ 1,35`** (cerca de 35% mais “perto” que a postura calibrada).
 
-Sem calibração ativa do usuário, a vertente não alerta.
+Sem calibração ativa do usuário, a vertente não alerta e também não entra na conta de boa ou ruim: pescoço e ombros seguem normais.
 
 ### Fundamentação e referências
 

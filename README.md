@@ -2,11 +2,62 @@
 
 Protótipo local de monitoramento postural por webcam, pensado para TCC / apresentação em sala.
 
-Este repositório, por enquanto, concentra o **planejamento e a documentação** do software. O código ainda vai ser implementado em cima do que está em [`docs/`](docs/).
-
-Se você só tem 5 minutos: leia este README. Se for revisar algo específico (limiar, tabela do banco, tela da dashboard), vá ao arquivo correspondente em `docs/`.
+O código segue a especificação em [`docs/`](docs/). Se você só tem 5 minutos, leia este README. Para limiar, tabela ou tela, abra o arquivo correspondente em `docs/`.
 
 ---
+
+## Como subir e parar
+
+Na raiz do repositório, com Python 3.12:
+
+```bash
+./up
+./down
+```
+
+`./up` cria o ambiente virtual, instala as dependências, baixa o modelo de pose (só na primeira vez), cria `data/ergovision.db` com o histórico do usuário Mock se ele ainda não existir, abre a dashboard em `http://127.0.0.1:8765` e pergunta quem está na câmera. A primeira execução demora por causa do download.
+
+No monitor:
+
+- `c` calibra a proximidade (sente-se na distância boa e aperte uma vez)
+- `q` sai e também derruba a dashboard
+
+`./down` encerra os dois processos se a janela ainda estiver aberta ou se a dashboard tiver ficado no ar.
+
+Para a apresentação em dois terminais, com o ambiente já criado:
+
+```bash
+source .venv/bin/activate
+python -m ergovision.dashboard
+python -m ergovision.monitor --user davi
+```
+
+## O que testar
+
+A lógica (ângulos, alerta de 10 s, score, isolamento Mock/Davi e a API) já tem testes automáticos: `python -m pytest` dentro do ambiente.
+
+O que ainda depende da sua webcam:
+
+1. `./up` e escolha **Davi**.
+2. Sente-se bem e aperte `c`. A linha de proximidade deixa de dizer "não calibrado".
+3. Incline o pescoço e segure por mais de 10 s. Deve aparecer `ALERTA: Pescoço`. Volte ao centro: `Postura corrigida`.
+4. Levante um ombro e repita. Depois aproxime o rosto da câmera até a proximidade passar de 1,35× a calibração.
+5. Aperte `q`. Abra de novo só a dashboard (`python -m ergovision.dashboard`) e confira **Davi → Hoje**.
+6. Troque para **Mock → Semana** e **Mock → Meses**. Os números mudam e o Mock tem histórico, streak e badges. O Davi não mostra os meses do Mock.
+
+## Onde está cada coisa
+
+- `ergovision/analysis/` — ângulos, limiares e o timer de 10 s
+- `ergovision/calibration/` — referência de proximidade do usuário
+- `ergovision/storage/` — schema SQLite e consultas da dashboard
+- `ergovision/gamification/` — score, meta, streak e badges
+- `ergovision/seed.py` — meses de dados só do usuário Mock
+- `ergovision/pose/` — MediaPipe (modelo em `models/`, baixado pelo `./up`)
+- `ergovision/capture/` e `ergovision/monitor_ui/` — webcam e janela
+- `ergovision/dashboard_app/` e `dashboard/static/` — API e página
+- `data/ergovision.db` — banco local, criado ao subir (não vai para o git)
+- `docs/` — especificação
+- `tests/` — testes sem webcam
 
 ## Em uma frase
 
@@ -35,13 +86,8 @@ A webcam vê você → o MediaPipe acha ombros/cabeça → regras geométricas m
 1. Davi abre o monitor e escolhe o usuário **Davi** (não o Mock).
 2. Clica em **Calibrar** sentado numa distância confortável da tela.
 3. Trabalha. Se o pescoço ficar > 20° por mais de 10 s, o overlay avisa.
-4. No fim do dia (ou na hora da apresentação), sobe a dashboard:
-
-```bash
-python -m ergovision.dashboard
-```
-
-5. No navegador (`http://127.0.0.1:8765`), seleciona **Davi → Hoje** e vê o dia real.
+4. No fim do dia, a dashboard já está em `http://127.0.0.1:8765` (ou suba de novo com `python -m ergovision.dashboard`).
+5. Selecione **Davi → Hoje** e veja o dia real.
 6. Troca para **Mock → Meses** e mostra a turma um histórico longo gerado para a demo.
 
 Os dois usuários ficam no **mesmo** arquivo de banco, mas filtrados por `user_id`. Sem login: é só um seletor para a apresentação.
@@ -137,7 +183,7 @@ Detalhe: [`docs/08-gamificacao.md`](docs/08-gamificacao.md).
 
 ---
 
-## Estrutura que o código vai seguir
+## Estrutura do código
 
 ```text
 ergovision/

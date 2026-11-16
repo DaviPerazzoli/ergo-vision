@@ -25,7 +25,7 @@ Os dados não se misturam: o seletor da dashboard filtra por `user_id`.
 ## Roteiro sugerido na turma
 
 1. Abrir o monitor (overlay + alerta ao forçar pescoço/ombros/proximidade por >10 s).
-2. Subir a dashboard (`python -m ergovision.dashboard`).
+2. Subir com `./up` (ou, se o monitor já estiver no ar, `python -m ergovision.dashboard`).
 3. Selecionar **Davi** → **Hoje**: tempo, %, alertas, qualidade da medição.
 4. Selecionar **Mock** → **Semana** e **Meses**: tendência, breakdown por anomalia, gamificação.
 5. Fechar lembrando: triagem postural local, sem gravar vídeo, limiares fundamentados (ver `05-anomalias.md`).

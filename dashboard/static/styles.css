@@ -1,0 +1,101 @@
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --ink: #1c1915;
+  --muted: #5c564c;
+  --card: #fffdf8;
+  --line: #e4dccf;
+  --accent: #0f6e56;
+  --warn: #a33b24;
+  --bar: #1f7a62;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.top, #content, .game, .empty {
+  width: min(1100px, calc(100% - 32px));
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: end;
+  padding: 28px 0 12px;
+}
+
+h1 { margin: 0; font-size: 1.8rem; }
+h2 { margin: 0 0 12px; font-size: 1rem; }
+.hint { margin: 4px 0 0; color: var(--muted); }
+
+.controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+select, button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+button { cursor: pointer; }
+.tabs button.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+.game {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 8px;
+}
+.game strong { display: block; font-size: 1.15rem; }
+.game span { color: var(--muted); font-size: 0.85rem; }
+
+.empty {
+  padding: 28px 0;
+  color: var(--muted);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.cards article, .charts article {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.cards strong { display: block; font-size: 1.4rem; margin-top: 4px; }
+.cards span { color: var(--muted); font-size: 0.85rem; }
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.bar-row { display: grid; grid-template-columns: 92px 1fr 52px; gap: 8px; align-items: center; margin: 8px 0; font-size: 0.9rem; }
+.track { background: #efe8dc; border-radius: 999px; height: 10px; }
+.fill { background: var(--bar); height: 10px; border-radius: 999px; }
+.bad .fill { background: var(--warn); }
+
+table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+#content { padding-bottom: 40px; }

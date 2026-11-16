@@ -2,12 +2,17 @@
 
 ## Como sobe
 
-Comando: `python -m ergovision.dashboard`
+O caminho simples é `./up` na raiz, que sobe este servidor junto com o monitor. Sozinha:
 
-- Sobe FastAPI/Uvicorn em `http://127.0.0.1:8765`.
-- Abre o navegador.
+```bash
+python -m ergovision.dashboard
+```
+
+- FastAPI/Uvicorn em `http://127.0.0.1:8765`.
+- Abre o navegador (o `./up` usa `--no-browser` e abre a página uma vez).
 - Lê `data/ergovision.db` no servidor (mesmo arquivo do monitor).
 - Front estático em `dashboard/static/` consome endpoints JSON.
+- `./down` encerra o processo.
 
 Não usar sql.js, file picker de `.db` nem hospedagem remota.
 

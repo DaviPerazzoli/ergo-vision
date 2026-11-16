@@ -62,8 +62,11 @@ flowchart TD
 | `dashboard_app` | API JSON + servir estáticos; comando único para subir |
 | `dashboard/static` | UI Hoje/Semana/Meses, seletor de usuário, gráficos |
 
-## Processos na apresentação
+## Como sobe
 
-1. Terminal A: monitor com usuário `davi` (ou `mock` só se estiver gerando seed).
-2. Terminal B: `python -m ergovision.dashboard` → abre o navegador em `http://127.0.0.1:8765`.
-3. Na página, trocar o seletor entre Mock e Davi para separar os dados na fala.
+Na raiz do repositório:
+
+- `./up` cria o ambiente, sobe a dashboard em `http://127.0.0.1:8765` e abre o monitor.
+- `./down` encerra os dois. `q` na janela do monitor também encerra a dashboard quando ela foi aberta pelo `./up`.
+
+Para a apresentação em dois terminais, com o ambiente já ativo: `python -m ergovision.dashboard` e `python -m ergovision.monitor --user davi`. Na página, o seletor troca Mock e Davi.

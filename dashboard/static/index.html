@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ErgoVision</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>ErgoVision</h1>
+      <p class="hint">Métricas locais. Nenhum vídeo sai desta máquina.</p>
+    </div>
+    <div class="controls">
+      <label>Usuário
+        <select id="user"></select>
+      </label>
+      <div class="tabs" role="tablist">
+        <button type="button" data-period="today" class="active">Hoje</button>
+        <button type="button" data-period="week">Semana</button>
+        <button type="button" data-period="months">Meses</button>
+      </div>
+      <button type="button" id="refresh">Atualizar</button>
+    </div>
+  </header>
+
+  <section id="game" class="game" hidden></section>
+  <p id="empty" class="empty" hidden>Ainda não há métricas neste período. No Mock, abra Semana ou Meses. No Davi, rode o monitor primeiro.</p>
+  <section id="content" hidden>
+    <section id="cards" class="cards"></section>
+    <section class="charts">
+      <article>
+        <h2>Tempo inadequado</h2>
+        <div id="anomalies"></div>
+      </article>
+      <article>
+        <h2 id="dist-title">Por hora do dia</h2>
+        <div id="distribution"></div>
+      </article>
+      <article>
+        <h2>Tendência</h2>
+        <div id="trend"></div>
+      </article>
+    </section>
+    <section>
+      <h2>Últimos alertas</h2>
+      <table>
+        <thead><tr><th>Quando</th><th>Tipo</th><th>Duração</th></tr></thead>
+        <tbody id="alerts"></tbody>
+      </table>
+    </section>
+  </section>
+  <script src="/app.js"></script>
+</body>
+</html>

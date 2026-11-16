@@ -1,0 +1,116 @@
+"""Gera meses de histórico só para o usuário mock. Não mexe em sessões live."""
+
+from datetime import date, datetime, timedelta
+
+from ergovision.gamification.rules import recompute_user
+from ergovision.storage.db import Store
+
+
+def seed_mock_if_empty(store: Store, today: date | None = None) -> bool:
+    user = store.user_by_slug("mock")
+    if store.session_count(user["id"]) > 0:
+        return False
+    seed_mock(store, today or date.today())
+    return True
+
+
+def seed_mock(store: Store, today: date) -> None:
+    user_id = int(store.user_by_slug("mock")["id"])
+    start = today - timedelta(days=120)
+    streak_days = _last_weekdays(today - timedelta(days=1), 5)
+    day = start
+    while day < today:
+        if day.weekday() < 5:
+            _insert_day(store, user_id, day, excellent=day in streak_days)
+        day += timedelta(days=1)
+    store.commit()
+    recompute_user(store.conn, user_id, datetime.combine(today, datetime.min.time()))
+
+
+def _last_weekdays(end: date, count: int) -> set[date]:
+    found: list[date] = []
+    cursor = end
+    while len(found) < count:
+        if cursor.weekday() < 5:
+            found.append(cursor)
+        cursor -= timedelta(days=1)
+    return set(found)
+
+
+def _insert_day(store: Store, user_id: int, day: date, excellent: bool) -> None:
+    harsh = (not excellent) and day.weekday() == 0
+    started = datetime(day.year, day.month, day.day, 9, 0, 0)
+    session_id = store.start_session(user_id, "mock", started.isoformat(timespec="seconds"))
+    rows = []
+    alerts = []
+    for hour in range(9, 15):
+        worse = harsh or hour in (9, 14)
+        if excellent:
+            worse = False
+        bad_neck = 28 if worse else 4
+        bad_shoulders = 10 if worse else 2
+        bad_proximity = 0 if excellent else (12 if worse else 3)
+        pose_valid = 54
+        good = max(0, pose_valid - max(bad_neck, bad_shoulders, bad_proximity))
+        neck_angle = 28.0 if bad_neck > 15 else 12.0
+        tilt = 8.0 if bad_shoulders > 5 else 2.0
+        ratio = 1.4 if bad_proximity > 8 else 1.05
+        for minute in range(0, 60, 5):
+            stamp = datetime(day.year, day.month, day.day, hour, minute)
+            rows.append(
+                {
+                    "minute_start": stamp.strftime("%Y-%m-%dT%H:%M"),
+                    "seconds_monitored": 60 if minute == 0 else 0,
+                    "seconds_pose_valid": pose_valid if minute == 0 else 0,
+                    "seconds_good_overall": good if minute == 0 else 0,
+                    "seconds_bad_neck": bad_neck if minute == 0 else 0,
+                    "seconds_bad_shoulders": bad_shoulders if minute == 0 else 0,
+                    "seconds_bad_proximity": bad_proximity if minute == 0 else 0,
+                    "avg_neck_angle": neck_angle,
+                    "avg_shoulder_delta": tilt,
+                    "avg_proximity_ratio": ratio,
+                    "alerts_started": 1 if minute == 0 and worse else 0,
+                }
+            )
+        if worse and not excellent:
+            alert_at = datetime(day.year, day.month, day.day, hour, 10, 0)
+            alerts.append(("neck", alert_at, 45.0 if harsh else 18.0))
+            if bad_proximity > 8:
+                alerts.append(("proximity", alert_at + timedelta(minutes=20), 40.0))
+    # One row per hour keeps the schema honest (seconds <= 60) and still
+    # represents the hour: seconds_monitored 60 stands for that sample minute,
+    # so scale each hour into a single 60s row. Six hours => 6 minutes, which
+    # is too short for the meta of 30 min. Expand to one row per minute of
+    # the represented hour, copying the same profile. 6h * 60 = 360 rows/day.
+    expanded = []
+    for row in rows:
+        if row["seconds_monitored"] == 0:
+            continue
+        base = datetime.strptime(row["minute_start"], "%Y-%m-%dT%H:%M")
+        for minute in range(60):
+            stamp = base.replace(minute=minute)
+            expanded.append({**row, "minute_start": stamp.strftime("%Y-%m-%dT%H:%M"), "alerts_started": 1 if minute == 10 else 0})
+    store.insert_minutes(session_id, expanded)
+    for anomaly, started, duration in alerts:
+        store.insert_alert(
+            session_id,
+            anomaly,
+            started.isoformat(timespec="seconds"),
+            (started + timedelta(seconds=duration)).isoformat(timespec="seconds"),
+            duration,
+        )
+    store.end_session(
+        session_id,
+        datetime(day.year, day.month, day.day, 15, 0, 0).isoformat(timespec="seconds"),
+    )
+
+
+def main() -> None:
+    store = Store()
+    created = seed_mock_if_empty(store)
+    print("seed criado" if created else "mock já tinha sessões; nada alterado")
+    store.close()
+
+
+if __name__ == "__main__":
+    main()
