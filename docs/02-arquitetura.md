@@ -67,6 +67,6 @@ flowchart TD
 Na raiz do repositório:
 
 - `./up` cria o ambiente, sobe a dashboard em `http://127.0.0.1:8765` e abre o monitor.
-- `./down` encerra os dois. `q` na janela do monitor também encerra a dashboard quando ela foi aberta pelo `./up`.
+- `./down` encerra os dois. `q` na janela do monitor encerra só o monitor; a dashboard continua no ar.
 
 Para a apresentação em dois terminais, com o ambiente já ativo: `python -m ergovision.dashboard` e `python -m ergovision.monitor --user davi`. Na página, o seletor troca Mock e Davi.

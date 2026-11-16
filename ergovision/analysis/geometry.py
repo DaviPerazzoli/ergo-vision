@@ -22,12 +22,19 @@ def neck_angle_deg(ear: Point, shoulder_mid: Point) -> float:
 
 
 def shoulder_tilt_deg(left: Point, right: Point) -> float:
-    """Ângulo absoluto da linha entre os ombros em relação à horizontal."""
+    """Menor desvio da linha dos ombros em relação à horizontal, entre 0° e 90°.
+
+    De frente para a câmera, o ombro esquerdo da pessoa fica à direita da imagem.
+    Sem dobrar o ângulo, uma linha nivelada nessa ordem vira 180°.
+    """
     dx = right.x - left.x
     dy = right.y - left.y
     if dx == 0 and dy == 0:
         return 0.0
-    return abs(math.degrees(math.atan2(dy, dx)))
+    angle = abs(math.degrees(math.atan2(dy, dx)))
+    if angle > 90:
+        angle = 180 - angle
+    return angle
 
 
 def shoulder_span_px(left: Point, right: Point) -> float:

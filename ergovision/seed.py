@@ -7,11 +7,12 @@ from ergovision.storage.db import Store
 
 
 def seed_mock_if_empty(store: Store, today: date | None = None) -> bool:
+    today = today or date.today()
     user = store.user_by_slug("mock")
-    if store.session_count(user["id"]) > 0:
-        return False
-    seed_mock(store, today or date.today())
-    return True
+    if store.session_count(user["id"]) == 0:
+        seed_mock(store, today)
+        return True
+    return ensure_mock_today(store, today)
 
 
 def seed_mock(store: Store, today: date) -> None:
@@ -19,9 +20,9 @@ def seed_mock(store: Store, today: date) -> None:
     start = today - timedelta(days=120)
     streak_days = _last_weekdays(today - timedelta(days=1), 5)
     day = start
-    while day < today:
-        if day.weekday() < 5:
-            _insert_day(store, user_id, day, excellent=day in streak_days)
+    while day <= today:
+        if day.weekday() < 5 or day == today:
+            _insert_day(store, user_id, day, excellent=day in streak_days or day == today)
         day += timedelta(days=1)
     store.commit()
     recompute_user(store.conn, user_id, datetime.combine(today, datetime.min.time()))
@@ -105,10 +106,30 @@ def _insert_day(store: Store, user_id: int, day: date, excellent: bool) -> None:
     )
 
 
+def ensure_mock_today(store: Store, today: date) -> bool:
+    """Preenche o dia corrente do Mock se o banco antigo só tinha dias passados."""
+    user_id = int(store.user_by_slug("mock")["id"])
+    row = store.conn.execute(
+        """
+        SELECT COUNT(*) AS n
+        FROM minute_stats ms
+        JOIN sessions s ON s.id = ms.session_id
+        WHERE s.user_id = ? AND substr(ms.minute_start, 1, 10) = ?
+        """,
+        (user_id, today.isoformat()),
+    ).fetchone()
+    if int(row["n"]) > 0:
+        return False
+    _insert_day(store, user_id, today, excellent=True)
+    store.commit()
+    recompute_user(store.conn, user_id, datetime.combine(today, datetime.min.time()))
+    return True
+
+
 def main() -> None:
     store = Store()
     created = seed_mock_if_empty(store)
-    print("seed criado" if created else "mock já tinha sessões; nada alterado")
+    print("seed do mock atualizado" if created else "mock já cobre o dia de hoje")
     store.close()
 
 

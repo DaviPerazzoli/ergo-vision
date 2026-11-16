@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .run data
 
-if [[ ! -x .venv/bin/python ]] || ! .venv/bin/python -c 'import sys; raise SystemExit(0 if sys.prefix.endswith(".venv") else 1)' >/dev/null 2>&1; then
+if [[ ! -x .venv/bin/python ]] || ! .venv/bin/python -c 'import sys, pip; raise SystemExit(0 if sys.prefix.endswith(".venv") else 1)' >/dev/null 2>&1; then
   rm -rf .venv
   python3 -m venv .venv
 fi
@@ -20,7 +20,7 @@ cleanup() {
     rm -f .run/dashboard.pid
   fi
 }
-trap cleanup EXIT INT TERM
+trap cleanup INT TERM
 
 if [[ -f .run/dashboard.pid ]] && kill -0 "$(cat .run/dashboard.pid)" 2>/dev/null; then
   echo "Dashboard já está em http://127.0.0.1:8765"
@@ -50,3 +50,5 @@ PY
 echo "Dashboard: http://127.0.0.1:8765"
 echo "No monitor: c calibra a proximidade, q sai."
 python -m ergovision.monitor "$@"
+echo "Monitor encerrado. A dashboard continua em http://127.0.0.1:8765"
+echo "Para parar a dashboard: ./down"

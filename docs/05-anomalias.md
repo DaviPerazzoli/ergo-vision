@@ -36,7 +36,7 @@ Alerta visual só depois de **10 segundos contínuos** na mesma anomalia. Volta 
 
 ### Métrica
 
-Ângulo (em graus) entre a linha que liga os landmarks dos ombros esquerdo e direito e a horizontal do frame. Valor absoluto do desnível.
+Ângulo (em graus) entre a linha que liga os landmarks dos ombros esquerdo e direito e a horizontal do frame. O valor usado é o menor desvio, entre 0° e 90°. De frente para a câmera, o ombro esquerdo da pessoa aparece à direita da imagem; sem essa dobra, uma linha nivelada seria lida como 180°.
 
 **Atenção:** esta métrica é **assimetria de altura L/R**, não abdução/flexão do braço (faixas do ANSI/HFES 100 e scores de braço do RULA/REBA são outra coisa).
 

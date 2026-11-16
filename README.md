@@ -20,7 +20,7 @@ Na raiz do repositório, com Python 3.12:
 No monitor:
 
 - `c` calibra a proximidade (sente-se na distância boa e aperte uma vez)
-- `q` sai e também derruba a dashboard
+- `q` fecha só o monitor. A dashboard continua em `http://127.0.0.1:8765` até você rodar `./down`
 
 `./down` encerra os dois processos se a janela ainda estiver aberta ou se a dashboard tiver ficado no ar.
 

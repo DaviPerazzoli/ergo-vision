@@ -17,6 +17,14 @@ def test_level_shoulders_are_zero():
     assert shoulder_tilt_deg(Point(0, 50), Point(100, 50)) == 0
 
 
+def test_level_shoulders_facing_camera_are_not_180():
+    # Ombro esquerdo da pessoa à direita da imagem, como no MediaPipe de frente.
+    tilt = shoulder_tilt_deg(Point(220, 80), Point(40, 80))
+    assert tilt == 0
+    tilted = shoulder_tilt_deg(Point(220, 80), Point(40, 90))
+    assert 0 < tilted < 5
+
+
 def test_known_shoulder_tilt():
     tilt = shoulder_tilt_deg(Point(0, 0), Point(100, 10))
     assert 5.6 < tilt < 5.8
