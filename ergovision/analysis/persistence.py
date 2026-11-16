@@ -3,7 +3,21 @@ from datetime import datetime
 
 from ergovision.analysis.thresholds import ALERT_PERSISTENCE_S
 
-ANOMALIES = ("neck", "shoulders", "proximity")
+ANOMALIES = (
+    "head_lateral",
+    "forward_lean",
+    "shoulder_asymmetry",
+    "shoulder_elevation",
+    "proximity",
+)
+
+ANOMALY_LABELS = {
+    "head_lateral": "Inclinação lateral",
+    "forward_lean": "Inclinação à frente",
+    "shoulder_asymmetry": "Assimetria dos ombros",
+    "shoulder_elevation": "Ombros elevados",
+    "proximity": "Proximidade",
+}
 
 
 @dataclass(frozen=True)

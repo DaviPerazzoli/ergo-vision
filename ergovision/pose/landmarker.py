@@ -1,3 +1,4 @@
+from ergovision.analysis.geometry import Point3D
 from ergovision.analysis.metrics import Landmark, PosePoints
 from ergovision.assets import ensure_pose_model
 from ergovision.paths import POSE_MODEL_PATH
@@ -38,12 +39,18 @@ class PoseEstimator:
         if not result.pose_landmarks:
             return PosePoints()
         landmarks = result.pose_landmarks[0]
+        world = result.pose_world_landmarks[0] if result.pose_world_landmarks else None
         return PosePoints(
             left_ear=_point(landmarks, LEFT_EAR, width, height),
             right_ear=_point(landmarks, RIGHT_EAR, width, height),
             nose=_point(landmarks, NOSE, width, height),
             left_shoulder=_point(landmarks, LEFT_SHOULDER, width, height),
             right_shoulder=_point(landmarks, RIGHT_SHOULDER, width, height),
+            left_ear_w=_world(world, LEFT_EAR),
+            right_ear_w=_world(world, RIGHT_EAR),
+            nose_w=_world(world, NOSE),
+            left_shoulder_w=_world(world, LEFT_SHOULDER),
+            right_shoulder_w=_world(world, RIGHT_SHOULDER),
         )
 
     def close(self) -> None:
@@ -58,3 +65,10 @@ def _point(landmarks, index: int, width: int, height: int) -> Landmark | None:
     if visibility is None:
         visibility = getattr(landmark, "presence", 1.0) or 0.0
     return Landmark(landmark.x * width, landmark.y * height, float(visibility))
+
+
+def _world(landmarks, index: int) -> Point3D | None:
+    if landmarks is None or index >= len(landmarks):
+        return None
+    landmark = landmarks[index]
+    return Point3D(float(landmark.x), float(landmark.y), float(landmark.z))

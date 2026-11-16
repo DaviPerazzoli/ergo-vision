@@ -48,13 +48,17 @@ def _insert_day(store: Store, user_id: int, day: date, excellent: bool) -> None:
         worse = harsh or hour in (9, 14)
         if excellent:
             worse = False
-        bad_neck = 28 if worse else 4
-        bad_shoulders = 10 if worse else 2
+        bad_lateral = 20 if worse else 3
+        bad_lean = 18 if worse else 2
+        bad_asym = 8 if worse else 2
+        bad_elev = 10 if worse else 1
         bad_proximity = 0 if excellent else (12 if worse else 3)
         pose_valid = 54
-        good = max(0, pose_valid - max(bad_neck, bad_shoulders, bad_proximity))
-        neck_angle = 28.0 if bad_neck > 15 else 12.0
-        tilt = 8.0 if bad_shoulders > 5 else 2.0
+        good = max(0, pose_valid - max(bad_lateral, bad_lean, bad_asym, bad_elev, bad_proximity))
+        lateral = 28.0 if bad_lateral > 10 else 10.0
+        lean_delta = 22.0 if bad_lean > 10 else 4.0
+        tilt = 8.0 if bad_asym > 5 else 2.0
+        elev = 0.55 if bad_elev > 5 else 0.72
         ratio = 1.4 if bad_proximity > 8 else 1.05
         for minute in range(0, 60, 5):
             stamp = datetime(day.year, day.month, day.day, hour, minute)
@@ -64,25 +68,27 @@ def _insert_day(store: Store, user_id: int, day: date, excellent: bool) -> None:
                     "seconds_monitored": 60 if minute == 0 else 0,
                     "seconds_pose_valid": pose_valid if minute == 0 else 0,
                     "seconds_good_overall": good if minute == 0 else 0,
-                    "seconds_bad_neck": bad_neck if minute == 0 else 0,
-                    "seconds_bad_shoulders": bad_shoulders if minute == 0 else 0,
+                    "seconds_bad_head_lateral": bad_lateral if minute == 0 else 0,
+                    "seconds_bad_forward_lean": bad_lean if minute == 0 else 0,
+                    "seconds_bad_shoulder_asymmetry": bad_asym if minute == 0 else 0,
+                    "seconds_bad_shoulder_elevation": bad_elev if minute == 0 else 0,
                     "seconds_bad_proximity": bad_proximity if minute == 0 else 0,
-                    "avg_neck_angle": neck_angle,
-                    "avg_shoulder_delta": tilt,
+                    "avg_head_lateral_deg": lateral,
+                    "avg_forward_lean_delta_deg": lean_delta,
+                    "avg_shoulder_asymmetry_deg": tilt,
+                    "avg_ear_shoulder_ratio": elev,
                     "avg_proximity_ratio": ratio,
                     "alerts_started": 1 if minute == 0 and worse else 0,
                 }
             )
         if worse and not excellent:
             alert_at = datetime(day.year, day.month, day.day, hour, 10, 0)
-            alerts.append(("neck", alert_at, 45.0 if harsh else 18.0))
+            alerts.append(("forward_lean", alert_at, 45.0 if harsh else 18.0))
+            alerts.append(("head_lateral", alert_at + timedelta(minutes=5), 20.0))
             if bad_proximity > 8:
                 alerts.append(("proximity", alert_at + timedelta(minutes=20), 40.0))
-    # One row per hour keeps the schema honest (seconds <= 60) and still
-    # represents the hour: seconds_monitored 60 stands for that sample minute,
-    # so scale each hour into a single 60s row. Six hours => 6 minutes, which
-    # is too short for the meta of 30 min. Expand to one row per minute of
-    # the represented hour, copying the same profile. 6h * 60 = 360 rows/day.
+            if bad_elev > 5:
+                alerts.append(("shoulder_elevation", alert_at + timedelta(minutes=12), 25.0))
     expanded = []
     for row in rows:
         if row["seconds_monitored"] == 0:
@@ -90,7 +96,13 @@ def _insert_day(store: Store, user_id: int, day: date, excellent: bool) -> None:
         base = datetime.strptime(row["minute_start"], "%Y-%m-%dT%H:%M")
         for minute in range(60):
             stamp = base.replace(minute=minute)
-            expanded.append({**row, "minute_start": stamp.strftime("%Y-%m-%dT%H:%M"), "alerts_started": 1 if minute == 10 else 0})
+            expanded.append(
+                {
+                    **row,
+                    "minute_start": stamp.strftime("%Y-%m-%dT%H:%M"),
+                    "alerts_started": 1 if minute == 10 else 0,
+                }
+            )
     store.insert_minutes(session_id, expanded)
     for anomaly, started, duration in alerts:
         store.insert_alert(

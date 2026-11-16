@@ -22,12 +22,15 @@ cleanup() {
 }
 trap cleanup INT TERM
 
-if [[ -f .run/dashboard.pid ]] && kill -0 "$(cat .run/dashboard.pid)" 2>/dev/null; then
-  echo "Dashboard já está em http://127.0.0.1:8765"
-else
-  python -m ergovision.dashboard --no-browser > .run/dashboard.log 2>&1 &
-  echo $! > .run/dashboard.pid
+# Sempre reinicia a dashboard para o schema e o JS acompanharem o código.
+if [[ -f .run/dashboard.pid ]]; then
+  kill "$(cat .run/dashboard.pid)" 2>/dev/null || true
+  rm -f .run/dashboard.pid
+  sleep 0.3
 fi
+fuser -k 8765/tcp >/dev/null 2>&1 || true
+python -m ergovision.dashboard --no-browser > .run/dashboard.log 2>&1 &
+echo $! > .run/dashboard.pid
 
 ready=0
 for _ in $(seq 1 75); do
@@ -48,7 +51,7 @@ webbrowser.open("http://127.0.0.1:8765")
 PY
 
 echo "Dashboard: http://127.0.0.1:8765"
-echo "No monitor: c calibra a proximidade, q sai."
+echo "No monitor: c calibra a postura neutra, q sai."
 python -m ergovision.monitor "$@"
 echo "Monitor encerrado. A dashboard continua em http://127.0.0.1:8765"
 echo "Para parar a dashboard: ./down"

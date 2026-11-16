@@ -3,17 +3,16 @@ import time
 from datetime import datetime
 
 from ergovision.analysis.bucket import MinuteBucket, minute_key
-from ergovision.calibration import calibrate, current_reference
 from ergovision.analysis.metrics import evaluate_pose
-from ergovision.analysis.persistence import AlertEnd, AlertStart, PersistenceTracker
+from ergovision.analysis.persistence import ANOMALIES, ANOMALY_LABELS, AlertEnd, AlertStart, PersistenceTracker
+from ergovision.analysis.smooth import EmaSmoother
+from ergovision.calibration import calibrate, current_reference
 from ergovision.capture.camera import open_camera, read_frame
 from ergovision.gamification.rules import apply_streak, load_day_stats, recompute_user
 from ergovision.monitor_ui.overlay import close_window, draw_overlay, show
 from ergovision.paths import RUN_DIR
 from ergovision.pose.landmarker import PoseEstimator
 from ergovision.storage.db import Store, iso_now
-
-LABELS = {"neck": "Pescoço", "shoulders": "Ombros", "proximity": "Proximidade"}
 
 
 def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
@@ -28,6 +27,7 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
     camera = open_camera(camera_index)
     pose = None
     tracker = PersistenceTracker()
+    smoother = EmaSmoother()
     bucket: MinuteBucket | None = None
     open_alerts: dict[str, int] = {}
     reference = current_reference(store, user_id)
@@ -50,12 +50,14 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
             if frame is None:
                 continue
             points = pose.detect(frame, frame.shape[1], frame.shape[0])
-            metrics = evaluate_pose(points, reference)
+            metrics = evaluate_pose(points, reference, smoother=smoother, dt=dt)
             alerting = False
             if metrics.pose_valid:
                 for anomaly, is_bad in (
-                    ("neck", metrics.neck_bad),
-                    ("shoulders", metrics.shoulders_bad),
+                    ("head_lateral", metrics.head_lateral_bad),
+                    ("forward_lean", metrics.forward_lean_bad),
+                    ("shoulder_asymmetry", metrics.shoulder_asymmetry_bad),
+                    ("shoulder_elevation", metrics.shoulder_elevation_bad),
                     ("proximity", metrics.proximity_bad),
                 ):
                     event = tracker.update(anomaly, is_bad, now)
@@ -65,7 +67,7 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
                     if is_bad:
                         alerting = True
             else:
-                for anomaly in LABELS:
+                for anomaly in ANOMALIES:
                     event = tracker.update(anomaly, None, now)
                     _apply_event(store, session_id, open_alerts, event)
 
@@ -94,7 +96,8 @@ def run_monitor(user_slug: str, db_path=None, camera_index: int = 0) -> int:
             if keycode in (ord("q"), 27):
                 break
             if keycode == ord("c") and metrics.proximity_scale:
-                reference = calibrate(store, user_id, metrics.proximity_scale, iso_now(now))
+                reference = calibrate(store, user_id, points, metrics.proximity_scale, iso_now(now))
+                smoother.reset()
         return 0
     finally:
         now = datetime.now()
@@ -140,25 +143,43 @@ def _lines(metrics, alerting, open_alerts, corrected, fps, score, reference) -> 
     if not metrics.pose_valid:
         head = "Pose não encontrada. Ajuste luz e enquadramento."
     elif alerting or open_alerts:
-        names = ", ".join(LABELS[name] for name in open_alerts) or "postura"
+        names = ", ".join(ANOMALY_LABELS[name] for name in open_alerts) or "postura"
         head = f"ALERTA: {names}"
     elif corrected:
         head = "Postura corrigida"
     else:
         head = "Postura ok"
-    neck = _metric("Pescoço", metrics.neck_bad, metrics.neck_angle, "°")
-    shoulders = _metric("Ombros", metrics.shoulders_bad, metrics.shoulder_tilt, "°")
+
+    lateral = _metric("Lateral", metrics.head_lateral_bad, metrics.head_lateral_deg, "°")
+    if reference is None or not reference.has_forward_lean:
+        lean = "À frente: não calibrado"
+    elif metrics.forward_lean_delta_deg is None:
+        lean = "À frente: —"
+    else:
+        lean = _metric("À frente", metrics.forward_lean_bad, metrics.forward_lean_delta_deg, "°")
+        if metrics.forward_lean_deg is not None:
+            lean = f"{lean}  (ângulo {metrics.forward_lean_deg:.0f}°)"
+
+    asym = _metric("Assimetria", metrics.shoulder_asymmetry_bad, metrics.shoulder_asymmetry_deg, "°")
+    if reference is None or not reference.has_shoulder_elevation:
+        elev = "Ombros elev.: não calibrado"
+    else:
+        elev = _metric("Ombros elev.", metrics.shoulder_elevation_bad, metrics.ear_shoulder_ratio, "")
+
     if reference is None:
         proximity = "Proximidade: não calibrado"
     else:
         proximity = _metric("Proximidade", metrics.proximity_bad, metrics.proximity_ratio, "×")
+
     return [
         head,
-        neck,
-        shoulders,
+        lateral,
+        lean,
+        asym,
+        elev,
         proximity,
         f"Score do dia: {score}    {fps:.0f} FPS",
-        "c calibra proximidade    q sai",
+        "c calibra postura neutra    q sai",
     ]
 
 
@@ -166,4 +187,8 @@ def _metric(name: str, bad: bool | None, value: float | None, suffix: str) -> st
     if bad is None or value is None:
         return f"{name}: —"
     state = "ruim" if bad else "ok"
-    return f"{name}: {state} ({value:.0f}{suffix})" if suffix == "°" else f"{name}: {state} ({value:.2f}{suffix})"
+    if suffix == "°":
+        return f"{name}: {state} ({value:.0f}{suffix})"
+    if suffix == "×":
+        return f"{name}: {state} ({value:.2f}{suffix})"
+    return f"{name}: {state} ({value:.2f})"

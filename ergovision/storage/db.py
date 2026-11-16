@@ -2,7 +2,10 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+from ergovision.analysis.metrics import CalibrationRef
 from ergovision.paths import DB_PATH
+
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -28,11 +31,15 @@ CREATE TABLE IF NOT EXISTS minute_stats (
     seconds_monitored INTEGER NOT NULL,
     seconds_pose_valid INTEGER NOT NULL,
     seconds_good_overall INTEGER NOT NULL,
-    seconds_bad_neck INTEGER NOT NULL,
-    seconds_bad_shoulders INTEGER NOT NULL,
+    seconds_bad_head_lateral INTEGER NOT NULL,
+    seconds_bad_forward_lean INTEGER NOT NULL,
+    seconds_bad_shoulder_asymmetry INTEGER NOT NULL,
+    seconds_bad_shoulder_elevation INTEGER NOT NULL,
     seconds_bad_proximity INTEGER NOT NULL,
-    avg_neck_angle REAL,
-    avg_shoulder_delta REAL,
+    avg_head_lateral_deg REAL,
+    avg_forward_lean_delta_deg REAL,
+    avg_shoulder_asymmetry_deg REAL,
+    avg_ear_shoulder_ratio REAL,
     avg_proximity_ratio REAL,
     alerts_started INTEGER NOT NULL DEFAULT 0,
     UNIQUE (session_id, minute_start)
@@ -41,7 +48,10 @@ CREATE TABLE IF NOT EXISTS minute_stats (
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY,
     session_id INTEGER NOT NULL REFERENCES sessions(id),
-    anomaly TEXT NOT NULL CHECK (anomaly IN ('neck', 'shoulders', 'proximity')),
+    anomaly TEXT NOT NULL CHECK (anomaly IN (
+        'head_lateral', 'forward_lean', 'shoulder_asymmetry',
+        'shoulder_elevation', 'proximity'
+    )),
     started_at TEXT NOT NULL,
     ended_at TEXT,
     duration_s REAL
@@ -52,6 +62,10 @@ CREATE TABLE IF NOT EXISTS calibration (
     user_id INTEGER NOT NULL REFERENCES users(id),
     created_at TEXT NOT NULL,
     proximity_reference REAL NOT NULL,
+    forward_lean_zero_deg REAL,
+    forward_axis_x REAL,
+    forward_axis_z REAL,
+    ear_shoulder_ratio REAL,
     is_active INTEGER NOT NULL CHECK (is_active IN (0, 1))
 );
 
@@ -85,7 +99,6 @@ DEMO_USERS = (
     ("davi", "Davi", "real"),
 )
 
-
 def iso_now(moment: datetime | None = None) -> str:
     moment = moment or datetime.now()
     return moment.replace(microsecond=0).isoformat(timespec="seconds")
@@ -100,8 +113,152 @@ def connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _upgrade_from_v1(conn: sqlite3.Connection) -> None:
+    """Reescreve minute_stats, alerts e calibration do schema v1 para v1.1."""
+    cols = _columns(conn, "minute_stats")
+    if "seconds_bad_neck" in cols and "seconds_bad_head_lateral" not in cols:
+        conn.execute(
+            """
+            CREATE TABLE minute_stats_v11 (
+                id INTEGER PRIMARY KEY,
+                session_id INTEGER NOT NULL REFERENCES sessions(id),
+                minute_start TEXT NOT NULL,
+                seconds_monitored INTEGER NOT NULL,
+                seconds_pose_valid INTEGER NOT NULL,
+                seconds_good_overall INTEGER NOT NULL,
+                seconds_bad_head_lateral INTEGER NOT NULL,
+                seconds_bad_forward_lean INTEGER NOT NULL,
+                seconds_bad_shoulder_asymmetry INTEGER NOT NULL,
+                seconds_bad_shoulder_elevation INTEGER NOT NULL,
+                seconds_bad_proximity INTEGER NOT NULL,
+                avg_head_lateral_deg REAL,
+                avg_forward_lean_delta_deg REAL,
+                avg_shoulder_asymmetry_deg REAL,
+                avg_ear_shoulder_ratio REAL,
+                avg_proximity_ratio REAL,
+                alerts_started INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (session_id, minute_start)
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO minute_stats_v11 (
+                id, session_id, minute_start, seconds_monitored, seconds_pose_valid,
+                seconds_good_overall, seconds_bad_head_lateral, seconds_bad_forward_lean,
+                seconds_bad_shoulder_asymmetry, seconds_bad_shoulder_elevation,
+                seconds_bad_proximity, avg_head_lateral_deg, avg_forward_lean_delta_deg,
+                avg_shoulder_asymmetry_deg, avg_ear_shoulder_ratio, avg_proximity_ratio,
+                alerts_started
+            )
+            SELECT
+                id, session_id, minute_start, seconds_monitored, seconds_pose_valid,
+                seconds_good_overall, seconds_bad_neck, 0,
+                seconds_bad_shoulders, 0,
+                seconds_bad_proximity, avg_neck_angle, NULL,
+                avg_shoulder_delta, NULL, avg_proximity_ratio,
+                alerts_started
+            FROM minute_stats
+            """
+        )
+        conn.execute("DROP TABLE minute_stats")
+        conn.execute("ALTER TABLE minute_stats_v11 RENAME TO minute_stats")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_minutes_session ON minute_stats(session_id, minute_start)"
+        )
+
+    alert_sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='alerts'"
+    ).fetchone()
+    if alert_sql and "head_lateral" not in (alert_sql["sql"] or ""):
+        conn.execute(
+            """
+            CREATE TABLE alerts_v11 (
+                id INTEGER PRIMARY KEY,
+                session_id INTEGER NOT NULL REFERENCES sessions(id),
+                anomaly TEXT NOT NULL CHECK (anomaly IN (
+                    'head_lateral', 'forward_lean', 'shoulder_asymmetry',
+                    'shoulder_elevation', 'proximity'
+                )),
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                duration_s REAL
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO alerts_v11 (id, session_id, anomaly, started_at, ended_at, duration_s)
+            SELECT
+                id, session_id,
+                CASE anomaly
+                    WHEN 'neck' THEN 'head_lateral'
+                    WHEN 'shoulders' THEN 'shoulder_asymmetry'
+                    ELSE anomaly
+                END,
+                started_at, ended_at, duration_s
+            FROM alerts
+            """
+        )
+        conn.execute("DROP TABLE alerts")
+        conn.execute("ALTER TABLE alerts_v11 RENAME TO alerts")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_alerts_session ON alerts(session_id)")
+
+    calib_cols = _columns(conn, "calibration")
+    if "forward_lean_zero_deg" not in calib_cols:
+        conn.execute("ALTER TABLE calibration ADD COLUMN forward_lean_zero_deg REAL")
+        conn.execute("ALTER TABLE calibration ADD COLUMN forward_axis_x REAL")
+        conn.execute("ALTER TABLE calibration ADD COLUMN forward_axis_z REAL")
+        conn.execute("ALTER TABLE calibration ADD COLUMN ear_shoulder_ratio REAL")
+
+
+def _invalidate_pixel_elevation_calibration(conn: sqlite3.Connection) -> None:
+    """v1.1 media elevação em world 3D; a partir da v3 a razão é em pixels.
+
+    Zera zero da inclinação e razão orelha–ombro para forçar nova tecla `c`.
+    A proximidade (já em pixels) permanece.
+    """
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "calibration" not in tables:
+        return
+    cols = _columns(conn, "calibration")
+    if "ear_shoulder_ratio" not in cols:
+        return
+    conn.execute(
+        """
+        UPDATE calibration
+        SET ear_shoulder_ratio = NULL,
+            forward_lean_zero_deg = NULL,
+            forward_axis_x = NULL,
+            forward_axis_z = NULL
+        WHERE is_active = 1
+        """
+    )
+
+
 def migrate(conn: sqlite3.Connection) -> None:
+    version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    legacy = "minute_stats" in tables and "seconds_bad_neck" in _columns(conn, "minute_stats")
+
+    if version < 2 and legacy:
+        _upgrade_from_v1(conn)
+
     conn.executescript(SCHEMA)
+    if version < 2:
+        # Bancos já migrados ou criados frescos.
+        if "minute_stats" in tables and "seconds_bad_head_lateral" not in _columns(conn, "minute_stats"):
+            # CREATE IF NOT EXISTS não recria; força upgrade se ainda legado.
+            if "seconds_bad_neck" in _columns(conn, "minute_stats"):
+                _upgrade_from_v1(conn)
+    if version < 3:
+        _invalidate_pixel_elevation_calibration(conn)
+    if version < SCHEMA_VERSION:
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()
 
 
@@ -165,19 +322,25 @@ class Store:
             """
             INSERT INTO minute_stats (
                 session_id, minute_start, seconds_monitored, seconds_pose_valid,
-                seconds_good_overall, seconds_bad_neck, seconds_bad_shoulders,
-                seconds_bad_proximity, avg_neck_angle, avg_shoulder_delta,
-                avg_proximity_ratio, alerts_started
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                seconds_good_overall, seconds_bad_head_lateral, seconds_bad_forward_lean,
+                seconds_bad_shoulder_asymmetry, seconds_bad_shoulder_elevation,
+                seconds_bad_proximity, avg_head_lateral_deg, avg_forward_lean_delta_deg,
+                avg_shoulder_asymmetry_deg, avg_ear_shoulder_ratio, avg_proximity_ratio,
+                alerts_started
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id, minute_start) DO UPDATE SET
                 seconds_monitored = excluded.seconds_monitored,
                 seconds_pose_valid = excluded.seconds_pose_valid,
                 seconds_good_overall = excluded.seconds_good_overall,
-                seconds_bad_neck = excluded.seconds_bad_neck,
-                seconds_bad_shoulders = excluded.seconds_bad_shoulders,
+                seconds_bad_head_lateral = excluded.seconds_bad_head_lateral,
+                seconds_bad_forward_lean = excluded.seconds_bad_forward_lean,
+                seconds_bad_shoulder_asymmetry = excluded.seconds_bad_shoulder_asymmetry,
+                seconds_bad_shoulder_elevation = excluded.seconds_bad_shoulder_elevation,
                 seconds_bad_proximity = excluded.seconds_bad_proximity,
-                avg_neck_angle = excluded.avg_neck_angle,
-                avg_shoulder_delta = excluded.avg_shoulder_delta,
+                avg_head_lateral_deg = excluded.avg_head_lateral_deg,
+                avg_forward_lean_delta_deg = excluded.avg_forward_lean_delta_deg,
+                avg_shoulder_asymmetry_deg = excluded.avg_shoulder_asymmetry_deg,
+                avg_ear_shoulder_ratio = excluded.avg_ear_shoulder_ratio,
                 avg_proximity_ratio = excluded.avg_proximity_ratio,
                 alerts_started = excluded.alerts_started
             """,
@@ -187,11 +350,15 @@ class Store:
                 row["seconds_monitored"],
                 row["seconds_pose_valid"],
                 row["seconds_good_overall"],
-                row["seconds_bad_neck"],
-                row["seconds_bad_shoulders"],
+                row["seconds_bad_head_lateral"],
+                row["seconds_bad_forward_lean"],
+                row["seconds_bad_shoulder_asymmetry"],
+                row["seconds_bad_shoulder_elevation"],
                 row["seconds_bad_proximity"],
-                row["avg_neck_angle"],
-                row["avg_shoulder_delta"],
+                row["avg_head_lateral_deg"],
+                row["avg_forward_lean_delta_deg"],
+                row["avg_shoulder_asymmetry_deg"],
+                row["avg_ear_shoulder_ratio"],
                 row["avg_proximity_ratio"],
                 row["alerts_started"],
             ),
@@ -206,11 +373,15 @@ class Store:
                 row["seconds_monitored"],
                 row["seconds_pose_valid"],
                 row["seconds_good_overall"],
-                row["seconds_bad_neck"],
-                row["seconds_bad_shoulders"],
+                row["seconds_bad_head_lateral"],
+                row["seconds_bad_forward_lean"],
+                row["seconds_bad_shoulder_asymmetry"],
+                row["seconds_bad_shoulder_elevation"],
                 row["seconds_bad_proximity"],
-                row["avg_neck_angle"],
-                row["avg_shoulder_delta"],
+                row["avg_head_lateral_deg"],
+                row["avg_forward_lean_delta_deg"],
+                row["avg_shoulder_asymmetry_deg"],
+                row["avg_ear_shoulder_ratio"],
                 row["avg_proximity_ratio"],
                 row["alerts_started"],
             )
@@ -220,10 +391,12 @@ class Store:
             """
             INSERT INTO minute_stats (
                 session_id, minute_start, seconds_monitored, seconds_pose_valid,
-                seconds_good_overall, seconds_bad_neck, seconds_bad_shoulders,
-                seconds_bad_proximity, avg_neck_angle, avg_shoulder_delta,
-                avg_proximity_ratio, alerts_started
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                seconds_good_overall, seconds_bad_head_lateral, seconds_bad_forward_lean,
+                seconds_bad_shoulder_asymmetry, seconds_bad_shoulder_elevation,
+                seconds_bad_proximity, avg_head_lateral_deg, avg_forward_lean_delta_deg,
+                avg_shoulder_asymmetry_deg, avg_ear_shoulder_ratio, avg_proximity_ratio,
+                alerts_started
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             payload,
         )
@@ -253,24 +426,42 @@ class Store:
         )
         self.conn.commit()
 
-    def set_calibration(self, user_id: int, proximity_reference: float, created_at: str | None = None) -> None:
+    def set_calibration(
+        self,
+        user_id: int,
+        calibration: CalibrationRef,
+        created_at: str | None = None,
+    ) -> None:
         self.conn.execute(
             "UPDATE calibration SET is_active = 0 WHERE user_id = ? AND is_active = 1",
             (user_id,),
         )
         self.conn.execute(
             """
-            INSERT INTO calibration (user_id, created_at, proximity_reference, is_active)
-            VALUES (?, ?, ?, 1)
+            INSERT INTO calibration (
+                user_id, created_at, proximity_reference,
+                forward_lean_zero_deg, forward_axis_x, forward_axis_z,
+                ear_shoulder_ratio, is_active
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
             """,
-            (user_id, created_at or iso_now(), proximity_reference),
+            (
+                user_id,
+                created_at or iso_now(),
+                calibration.proximity_reference,
+                calibration.forward_lean_zero_deg,
+                calibration.forward_axis_x,
+                calibration.forward_axis_z,
+                calibration.ear_shoulder_ratio,
+            ),
         )
         self.conn.commit()
 
-    def active_calibration(self, user_id: int) -> float | None:
+    def active_calibration(self, user_id: int) -> CalibrationRef | None:
         row = self.conn.execute(
             """
-            SELECT proximity_reference FROM calibration
+            SELECT proximity_reference, forward_lean_zero_deg, forward_axis_x,
+                   forward_axis_z, ear_shoulder_ratio
+            FROM calibration
             WHERE user_id = ? AND is_active = 1
             ORDER BY id DESC LIMIT 1
             """,
@@ -278,7 +469,17 @@ class Store:
         ).fetchone()
         if row is None:
             return None
-        return float(row["proximity_reference"])
+        return CalibrationRef(
+            proximity_reference=float(row["proximity_reference"]),
+            forward_lean_zero_deg=(
+                None if row["forward_lean_zero_deg"] is None else float(row["forward_lean_zero_deg"])
+            ),
+            forward_axis_x=None if row["forward_axis_x"] is None else float(row["forward_axis_x"]),
+            forward_axis_z=None if row["forward_axis_z"] is None else float(row["forward_axis_z"]),
+            ear_shoulder_ratio=(
+                None if row["ear_shoulder_ratio"] is None else float(row["ear_shoulder_ratio"])
+            ),
+        )
 
     def commit(self) -> None:
         self.conn.commit()

@@ -27,7 +27,7 @@ Não classifica postura. Não treina modelo.
 
 Framework Google de percepção. Usamos o modelo de pose (família BlazePose): a cada frame devolve landmarks corporais com coordenadas normalizadas e confiança.
 
-Por baixo há uma **rede neural pré-treinada** (inferência). O grupo **não** treina nem implementa a CNN. As três anomalias são regras geométricas sobre os landmarks.
+Por baixo há uma **rede neural pré-treinada** (inferência). O grupo **não** treina nem implementa a CNN. As anomalias são regras geométricas sobre `pose_landmarks` (imagem) e `pose_world_landmarks` (metros), sem usar o quadril.
 
 Licença: Apache 2.0 (repositório oficial google-ai-edge/mediapipe).
 

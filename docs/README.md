@@ -1,6 +1,6 @@
 # Documentação do ErgoVision
 
-Esta pasta descreve o software que o grupo vai implementar: monitoramento postural local com visão computacional, três anomalias, alertas, SQLite multi-usuário, dashboard local e gamificação leve.
+Esta pasta descreve o software: monitoramento postural local com visão computacional, cinco anomalias (v1.1), alertas, SQLite multi-usuário, dashboard local e gamificação leve.
 
 Comece pelo [`../README.md`](../README.md) (visão geral com exemplos). Depois use os arquivos abaixo para o detalhe. Se algo precisar mudar, ajuste a docs na mesma tarefa que o código.
 
@@ -12,7 +12,7 @@ Comece pelo [`../README.md`](../README.md) (visão geral com exemplos). Depois u
 | [02-arquitetura.md](02-arquitetura.md) | Módulos, pastas e fluxo de dados |
 | [03-stack-e-bibliotecas.md](03-stack-e-bibliotecas.md) | OpenCV, MediaPipe, SQLite, FastAPI |
 | [04-pipeline-pose.md](04-pipeline-pose.md) | Captura, pose, FPS, frames só em memória |
-| [05-anomalias.md](05-anomalias.md) | Três vertentes, limiares e referências |
+| [05-anomalias.md](05-anomalias.md) | Cinco anomalias, limiares, calibração e referências |
 | [06-persistencia.md](06-persistencia.md) | Schema SQLite e o que é gravado |
 | [07-dashboard.md](07-dashboard.md) | Servidor local, telas e métricas |
 | [08-gamificacao.md](08-gamificacao.md) | Score, meta, streak e badges |

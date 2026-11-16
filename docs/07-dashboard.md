@@ -50,7 +50,7 @@ Faixa de gamificação (usuário selecionado):
 
 ## Gráficos e tabela
 
-1. **Barras por anomalia** — tempo (ou %) inadequado de pescoço, ombros e proximidade no período.
+1. **Barras por anomalia** — tempo inadequado de inclinação lateral, inclinação à frente, assimetria, ombros elevados e proximidade no período.
 2. **Distribuição temporal** — Hoje e Semana: % boa postura por hora do dia; Meses: por semana.
 3. **Tendência** — Hoje: % do dia vs média da semana do mesmo usuário; Semana: um ponto por dia; Meses: um ponto por semana.
 4. **Últimos alertas** — até 20 linhas (hora, tipo, duração) no período.

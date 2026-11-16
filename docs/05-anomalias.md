@@ -1,109 +1,143 @@
-# Anomalias posturais (três vertentes)
+# Anomalias posturais (v1.1)
 
 Os limiares abaixo são **limites de triagem do protótipo**, não diagnóstico clínico. Podem ser ajustados após testes, desde que a docs e o código mudem juntos e a fundamentação seja atualizada.
 
-Alerta visual só depois de **10 segundos contínuos** na mesma anomalia. Volta ao adequado ou perda de pose zera o timer daquela anomalia. Timers de anomalias diferentes são independentes. A regra dos 10 s vem do plano de projeto da disciplina (anti-ruído), não de um corte anatômico.
+Alerta visual só depois de **10 segundos contínuos** na mesma anomalia. Volta ao adequado ou perda de pose zera o timer daquela anomalia. Timers de anomalias diferentes são independentes. A regra dos 10 s é anti-ruído de software, não um corte anatômico.
+
+Pontos usados: nariz, orelhas e ombros. O quadril **não** entra — a webcam de notebook costuma enquadrar só do peito para cima.
 
 ---
 
-## 1. Inclinação inadequada do pescoço
+## Por que a calibração zera a inclinação
+
+A câmera fica no topo da tela. Com a tela aberta, ela olha um pouco para baixo. Um tronco reto já parece “inclinado” em relação ao eixo da lente. Por isso a tecla `c`, com a pessoa sentada reta e os ombros relaxados, grava:
+
+- o ângulo sagital ombro→orelha como **zero** da inclinação à frente;
+- a razão vertical orelha–ombro (ombros relaxados);
+- a largura aparente dos ombros (proximidade).
+
+Sem essa calibração, **inclinação à frente**, **ombros elevados** e **proximidade** ficam inativas (nem boas nem ruins). Inclinação lateral e assimetria dos ombros continuam ativas. Se mudar a abertura da tela ou a altura do notebook, calibre de novo.
+
+---
+
+## 1. Inclinação lateral da cabeça (`head_lateral`)
 
 ### Métrica
 
-Ângulo (em graus) entre o eixo cabeça–tronco estimado pelos landmarks (ex.: orelha / nariz em relação ao ombro médio) e a vertical. Usa-se o valor absoluto da flexão/inclinação.
+Ângulo 2D (em graus) entre o eixo orelha–ombro (meio dos ombros) e a vertical da imagem. Valor absoluto. Não representa a “corcunda” sagital.
 
 ### Limiar
 
 **Inadequado se `|ângulo| > 20°`.**
 
-### Fundamentação e referências
+### Fundamentação
 
-| Fonte | O que usa | Como embasa o 20° |
-| --- | --- | --- |
-| RULA — McAtamney & Corlett (1993) | Método clássico de avaliação postural de membros superiores | Flexão do pescoço: 0–10° → score 1; >10–20° → score 2; **>20° → score 3** (maior pontuação de flexão) |
-| Revisão sistemática em *Ergonomics* (2021/2022) | Sintetiza evidência ocupacional sobre flexão cervical e problemas no pescoço | Identifica **20°** como o corte com maior suporte empírico entre exposição de baixo e alto risco |
-| EU-OSHA / OSHwiki — working postures | Síntese de fatores de risco musculoesquelético | Relata aumento de risco com flexão da ordem de **20°** mantida por grande parte do tempo; flexões bem maiores (ex. 45°) elevam ainda mais o risco |
+| Fonte | Como embasa o 20° |
+| --- | --- |
+| RULA — McAtamney & Corlett (1993) | Flexão do pescoço >20° → score 3 |
+| Revisão em *Ergonomics* (Dube et al.) | 20° como corte com maior suporte ocupacional |
+| EU-OSHA / OSHwiki | Aumento de risco com flexão da ordem de 20° mantida |
 
-**Referências bibliográficas:**
-
-1. McAtamney, L.; Corlett, E. N. **RULA: a survey method for the investigation of work-related upper limb disorders.** *Applied Ergonomics*, v. 24, n. 2, p. 91–99, 1993. Resumo das faixas de pescoço também em materiais didáticos do método, por exemplo: https://www.ergoniza.upv.es/en/?method=rula
-2. Dube, A. O. et al. **Exploring the relationship between neck flexion and neck problems in occupational populations: a systematic review of the literature.** *Ergonomics*, v. 65, n. 4, 2021/2022. https://doi.org/10.1080/00140139.2021.1976847 — practitioner summary: 20° como threshold com maior evidência.
-3. European Agency for Safety and Health at Work. **Risk factors for musculoskeletal disorders — working postures.** OSHwiki. https://oshwiki.osha.europa.eu/en/themes/risk-factors-musculoskeletal-disorders-working-postures
+**Referências:** McAtamney & Corlett, *Applied Ergonomics*, 1993; Dube et al., *Ergonomics*, https://doi.org/10.1080/00140139.2021.1976847; https://oshwiki.osha.europa.eu/en/themes/risk-factors-musculoskeletal-disorders-working-postures
 
 ---
 
-## 2. Assimetria / desnível dos ombros
+## 2. Inclinação para a frente (`forward_lean`)
 
 ### Métrica
 
-Ângulo (em graus) entre a linha que liga os landmarks dos ombros esquerdo e direito e a horizontal do frame. O valor usado é o menor desvio, entre 0° e 90°. De frente para a câmera, o ombro esquerdo da pessoa aparece à direita da imagem; sem essa dobra, uma linha nivelada seria lida como 180°.
+No 3D (`pose_world_landmarks` do MediaPipe, em metros), ângulo sagital do vetor meio dos ombros → meio das orelhas em relação à vertical do mundo (eixo y para cima). A direção “para a câmera” é o eixo xz em que o nariz fica à frente dos ombros **no instante da calibração** — assim a tela inclinada do notebook não marca postura boa como ruim.
 
-**Atenção:** esta métrica é **assimetria de altura L/R**, não abdução/flexão do braço (faixas do ANSI/HFES 100 e scores de braço do RULA/REBA são outra coisa).
+Do peito para cima só existe esse trecho vertical confiável. Flexão do pescoço e queda do tronco em direção à tela caem no mesmo sinal. O software **não** chama esse número de CVA clínico (CVA usa C7 e foto de perfil; o MediaPipe não tem C7).
+
+Overlay mostra o desvio em relação ao zero e o ângulo absoluto.
 
 ### Limiar
 
-**Inadequado se `|ângulo_ombros| > 5°`.**
+**Inadequado se `ângulo_atual − zero_calibrado ≥ 8°`.** Sem calibração, inativa. O MediaPipe subestima a flexão sagital na webcam; 8° é o corte operacional após calibração.
 
-### Fundamentação e referências
+### Fundamentação
 
-Não há um único corte clínico universal “ombro esquerdo vs direito = doença”. RULA/REBA tratam “ombro elevado” como ajuste qualitativo (+1), sem grau de assimetria coronal L/R. Por isso o ErgoVision usa um limiar de **triagem de engenharia** acima da variação típica em assintomáticos:
+| Fonte | Como embasa |
+| --- | --- |
+| OSHA eTools — computer workstation | Cabeça/pescoço em linha com o torso; orelhas sobre os ombros, sem ir para a frente |
+| CVA &lt; ~50° (Physiopedia; Ghamkhar & Kahlaee) | Corte clínico clássico de cabeça anteriorizada — usado só como **motivação** do que medir, não como valor exibido |
+| Webcam monocular | Corte operacional = desvio da postura neutra calibrada (8°), não grau clínico absoluto |
 
-| Fonte | O que usa | Como embasa o 5° |
-| --- | --- | --- |
-| Raine & Twomey (1997) | Postura de cabeça e ombros no plano coronal em 160 assintomáticos | Desnível médio dos ombros ≈ **1°**, com desvio-padrão ≈ **2,2°**. Valores em torno de 5° ficam acima da faixa típica (cerca de média + ~2 DP) |
-| Guias de posto de trabalho (postura neutra) | Ombros relaxados e nivelados | Reforçam ombros nivelados como alvo ergonômico, sem fixar um ângulo diagnóstico |
-| RULA / REBA | Avaliação postural | Úteis como contexto de risco de ombro elevado, mas **não** definem o grau L/R que usamos; documentamos essa diferença para não confundir métricas |
-
-**Referências bibliográficas:**
-
-1. Raine, S.; Twomey, L. T. **Head and shoulder posture variations in 160 asymptomatic women and men.** *Archives of Physical Medicine and Rehabilitation*, v. 78, n. 11, p. 1215–1223, 1997.
-2. University of Connecticut — Occupational & Environmental Health. **Workstation adjustment / neutral posture** (ombros relaxados e nivelados). https://health.uconn.edu/occupational-environmental/wp-content/uploads/sites/25/2016/01/workstation_adjustment.pdf
-3. McAtamney & Corlett (RULA, 1993) e Hignett & McAtamney (REBA, 2000) — para contraste: “raised shoulder” como ajuste, não ângulo L/R. Visão geral REBA: https://www.ergoniza.upv.es/en/?method=reba
+**Referências:** https://www.osha.gov/etools/computer-workstations/checklists/evaluation ; https://www.physio-pedia.com/Craniovertebral_angle ; Ghamkhar & Kahlaee, revisão em https://pmc.ncbi.nlm.nih.gov/articles/PMC11012400/
 
 ---
 
-## 3. Proximidade excessiva da tela
+## 3. Assimetria dos ombros (`shoulder_asymmetry`)
 
 ### Métrica
 
-Razão relativa:
+Menor desvio da linha dos ombros em relação à horizontal do frame, entre 0° e 90°. De frente, o ombro esquerdo da pessoa aparece à direita da imagem; ângulos &gt;90° são dobrados (`180 − ângulo`).
 
-`proximity_ratio = escala_atual / proximity_reference`
-
-em que `escala_atual` é um tamanho aparente da cabeça/ombros no frame (ex.: distância entre ombros em pixels ou bbox da cabeça) e `proximity_reference` veio da calibração daquele usuário. **Não** há distância em centímetros.
+É **assimetria L/R**, não abdução do braço.
 
 ### Limiar
 
-**Inadequado se `proximity_ratio ≥ 1,35`** (cerca de 35% mais “perto” que a postura calibrada).
+**Inadequado se `|ângulo| > 5°`.** Não precisa de calibração.
 
-Sem calibração ativa do usuário, a vertente não alerta e também não entra na conta de boa ou ruim: pescoço e ombros seguem normais.
+### Fundamentação
 
-### Fundamentação e referências
+Raine & Twomey (1997): desnível médio ≈ 1°, DP ≈ 2,2° em assintomáticos; ~5° fica acima da faixa típica. Guias de posto (ombros nivelados) reforçam o alvo sem fixar grau diagnóstico.
 
-A webcam monocular não entrega cm confiáveis sem calibração métrica complexa. O plano do projeto já restringe proximidade a comparação com referência. Os números absolutos da literatura embasam **onde** deve ficar a calibração “boa” e o que significa “perto demais” em termos relativos:
+**Referência:** Raine, S.; Twomey, L. T. *Arch Phys Med Rehabil*, 1997.
 
-| Fonte | Faixa / recomendação | Como embasa o 1,35 |
-| --- | --- | --- |
-| ISO 9241-303:2011 | Distância de projeto ≥ **300 mm**; displays de escritório tipicamente **400–750 mm** | A calibração deve representar uma postura dentro dessa faixa. Se a referência está ~55–60 cm, aumentar a escala aparente em ~35% aproxima a estimativa relativa da borda inferior (~40 cm) da faixa de escritório |
-| Autoridade sueca de ambiente de trabalho | Distância de visualização frequentemente adequada na ordem de **70–90 cm** (depende do tamanho da tela) | Confirma que “longe demais / perto demais” é contextual; por isso calibramos o usuário em vez de fixar cm |
-| Fichas práticas de trabalho com tela | Faixas comuns na ordem de **50–70 cm** | Mesma lógica: banda confortável, não um único número mágico |
+---
 
-O valor **1,35** é portanto um **proxy geométrico** alinhado à ideia de sair da banda ergonômica em direção a distâncias curtas demais — não um telêmetro.
+## 4. Ombros elevados (`shoulder_elevation`)
 
-**Referências bibliográficas:**
+### Métrica
 
-1. ISO. **ISO 9241-303:2011** — Ergonomics of human-system interaction — Part 303: Requirements for electronic visual displays. Seção de *design viewing distance* (mínimo 300 mm; escritório tipicamente 400–750 mm).
-2. Swedish Work Environment Authority (Arbetsmiljöverket). **Vision and lighting when using computers and screens.** https://www.av.se/en/indoor-environment/computers-and-screens/vision-and-lighting-when-using-computers-and-screens/ (menciona ~70–90 cm conforme o contexto).
-3. Plano de projeto ErgoVision (disciplina): proximidade por referência calibrada, sem prometer cm absolutos.
+Razão `distância_vertical_média(orelha, ombro) / largura_ombros` em **pixels da imagem**, comparada com a calibração. O esqueleto world 3D quase não encolhe nesse gesto; a foto da webcam sim. Quando os dois ombros sobem em direção às orelhas (ex.: headphone), a razão encolhe; a assimetria L/R sozinha não vê isso.
+
+### Limiar
+
+**Inadequado se `razão_atual ≤ 0,92 × razão_calibrada`** (encolhe ≥8%). Sem calibração, inativa.
+
+### Fundamentação
+
+OSHA e HSE pedem ombros **relaxados**, não elevados/encolhidos, sem um grau universal. CCOHS associa apoiar o braço alto demais a ombros encolhidos. O 8% é corte de engenharia relativo à postura neutra da pessoa na imagem.
+
+**Referências:** https://www.hse.gov.uk/MSD/dse/good-posture.htm ; checklist OSHA acima; CCOHS office ergonomics.
+
+---
+
+## 5. Proximidade excessiva da tela (`proximity`)
+
+### Métrica
+
+`proximity_ratio = escala_atual / proximity_reference`, com escala = distância entre ombros em pixels. **Não** há centímetros.
+
+### Limiar
+
+**Inadequado se `ratio ≥ 1,35`.** Sem calibração, inativa.
+
+### Fundamentação
+
+ISO 9241-303: distância de projeto tipicamente 400–750 mm (mínimo 300 mm). O 1,35 é proxy geométrico de “saiu da banda calibrada em direção à tela”, não um telêmetro.
+
+**Referência:** ISO 9241-303:2011.
+
+---
+
+## Suavização 3D
+
+Antes do limiar, `forward_lean` e a razão orelha–ombro passam por média exponencial com meia-vida de **0,5 s** (`SMOOTH_HALF_LIFE_S`), para amortecer o ruído do eixo z do MediaPipe.
 
 ---
 
 ## Resumo operacional
 
-| Vertente | Condição inadequada | Alerta |
+| Anomalia | Condição inadequada | Calibração |
 | --- | --- | --- |
-| Pescoço | `\|ângulo\| > 20°` | Após 10 s contínuos |
-| Ombros | `\|desnível\| > 5°` | Após 10 s contínuos |
-| Proximidade | `ratio ≥ 1,35` (com calibração) | Após 10 s contínuos |
+| `head_lateral` | `\|ângulo\| > 20°` | Não |
+| `forward_lean` | desvio ≥ 8° à frente do zero | Sim |
+| `shoulder_asymmetry` | `\|desnível\| > 5°` | Não |
+| `shoulder_elevation` | razão ≤ 0,92 × referência (imagem) | Sim |
+| `proximity` | ratio ≥ 1,35 | Sim |
 
-Esses valores devem aparecer como constantes nomeadas no código (`NECK_ANGLE_DEG`, `SHOULDER_TILT_DEG`, `PROXIMITY_RATIO`, `ALERT_PERSISTENCE_S = 10`) e permanecer iguais ao texto desta página.
+Constantes no código: `HEAD_LATERAL_DEG`, `FORWARD_LEAN_DELTA_DEG`, `SHOULDER_ASYMMETRY_DEG`, `SHOULDER_RAISE_RATIO`, `PROXIMITY_RATIO`, `ALERT_PERSISTENCE_S = 10`, `SMOOTH_HALF_LIFE_S = 0.5`.

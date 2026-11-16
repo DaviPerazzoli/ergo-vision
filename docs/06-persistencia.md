@@ -8,6 +8,8 @@
 
 Unidade temporal principal do histórico: **minuto** (`minute_stats`), não frame.
 
+Schema version: `PRAGMA user_version = 3`. Bancos v1 são migrados ao abrir (renomeia anomalias `neck`→`head_lateral`, `shoulders`→`shoulder_asymmetry` e acrescenta colunas novas). Na v3, a calibração ativa perde o zero da inclinação e a razão orelha–ombro (troca de unidade 3D→pixels); a proximidade permanece. Nova tecla `c` grava os dois de novo.
+
 ## Tabelas
 
 ### `users`
@@ -32,8 +34,6 @@ Seed inicial cria os dois usuários de demonstração.
 | `ended_at` | TEXT | |
 | `source` | TEXT NOT NULL | `live` ou `mock` |
 
-Toda métrica de monitoramento amarra-se a uma sessão (e portanto a um usuário).
-
 ### `minute_stats`
 
 | Coluna | Tipo | Notas |
@@ -43,18 +43,22 @@ Toda métrica de monitoramento amarra-se a uma sessão (e portanto a um usuário
 | `minute_start` | TEXT NOT NULL | `YYYY-MM-DDTHH:MM` local |
 | `seconds_monitored` | INTEGER | 0–60 |
 | `seconds_pose_valid` | INTEGER | Pose detectada |
-| `seconds_good_overall` | INTEGER | Pose válida e as 3 vertentes adequadas |
-| `seconds_bad_neck` | INTEGER | |
-| `seconds_bad_shoulders` | INTEGER | |
+| `seconds_good_overall` | INTEGER | Pose válida e nenhuma anomalia ativa ruim |
+| `seconds_bad_head_lateral` | INTEGER | |
+| `seconds_bad_forward_lean` | INTEGER | |
+| `seconds_bad_shoulder_asymmetry` | INTEGER | |
+| `seconds_bad_shoulder_elevation` | INTEGER | |
 | `seconds_bad_proximity` | INTEGER | |
-| `avg_neck_angle` | REAL NULL | Média no minuto |
-| `avg_shoulder_delta` | REAL NULL | |
+| `avg_head_lateral_deg` | REAL NULL | |
+| `avg_forward_lean_delta_deg` | REAL NULL | Desvio vs zero calibrado |
+| `avg_shoulder_asymmetry_deg` | REAL NULL | |
+| `avg_ear_shoulder_ratio` | REAL NULL | |
 | `avg_proximity_ratio` | REAL NULL | |
 | `alerts_started` | INTEGER | Alertas que **iniciaram** nesse minuto |
 
 UNIQUE (`session_id`, `minute_start`).
 
-Os segundos “ruins” **podem se sobrepor** (pescoço e ombros ao mesmo tempo). Não formam partição de 100%. A dashboard mostra cada anomalia em separado.
+Os segundos “ruins” **podem se sobrepor**. Não formam partição de 100%.
 
 `% boa postura` = `seconds_good_overall / seconds_pose_valid` (0 se não houve pose válida).
 
@@ -64,10 +68,10 @@ Os segundos “ruins” **podem se sobrepor** (pescoço e ombros ao mesmo tempo)
 | --- | --- | --- |
 | `id` | INTEGER PK | |
 | `session_id` | INTEGER NOT NULL | |
-| `anomaly` | TEXT NOT NULL | `neck`, `shoulders` ou `proximity` |
+| `anomaly` | TEXT NOT NULL | `head_lateral`, `forward_lean`, `shoulder_asymmetry`, `shoulder_elevation` ou `proximity` |
 | `started_at` | TEXT NOT NULL | Momento em que os 10 s se completaram |
 | `ended_at` | TEXT | |
-| `duration_s` | REAL | Duração total do episódio inadequado (inclui os 10 s iniciais) |
+| `duration_s` | REAL | Duração total do episódio (inclui os 10 s iniciais) |
 
 ### `calibration`
 
@@ -76,8 +80,14 @@ Os segundos “ruins” **podem se sobrepor** (pescoço e ombros ao mesmo tempo)
 | `id` | INTEGER PK | |
 | `user_id` | INTEGER NOT NULL | |
 | `created_at` | TEXT NOT NULL | |
-| `proximity_reference` | REAL NOT NULL | Escala de referência |
+| `proximity_reference` | REAL NOT NULL | Largura dos ombros na postura neutra |
+| `forward_lean_zero_deg` | REAL NULL | Ângulo sagital zerado na calibração |
+| `forward_axis_x` | REAL NULL | Eixo “para a câmera” (xz) |
+| `forward_axis_z` | REAL NULL | |
+| `ear_shoulder_ratio` | REAL NULL | Razão orelha–ombro neutra |
 | `is_active` | INTEGER NOT NULL | 1 = vigente; no máximo uma ativa por usuário |
+
+Calibrações antigas só com `proximity_reference` deixam inclinação à frente e ombros elevados inativos até nova tecla `c`.
 
 ### `daily_scores`
 
@@ -111,7 +121,7 @@ Sempre filtrar por `user_id` (via `sessions` ou `daily_scores`):
 
 - **Hoje:** data local corrente.
 - **Semana:** últimos 7 dias corridos incluindo hoje.
-- **Meses:** do primeiro dia do mês atual até hoje, mais meses anteriores presentes no banco (o seed do `mock` cobre vários meses).
+- **Meses:** do primeiro dia do mês atual até hoje, mais meses anteriores presentes no banco.
 
 ## Mock vs live
 

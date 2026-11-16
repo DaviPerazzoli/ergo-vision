@@ -137,37 +137,52 @@ function renderAlerts(rows) {
 
 async function refresh() {
   if (!state.userId) return;
-  const [sum, dist, trendPayload, alertRows, gamePayload] = await Promise.all([
-    query("/api/summary"),
-    query("/api/distribution"),
-    query("/api/trend"),
-    query("/api/alerts"),
-    fetch(`/api/gamification?user_id=${state.userId}`).then((response) => response.json()),
-  ]);
-  renderGame(gamePayload);
-  if (!sum.has_data) {
-    empty.hidden = false;
+  try {
+    const [sum, dist, trendPayload, alertRows, gamePayload] = await Promise.all([
+      query("/api/summary"),
+      query("/api/distribution"),
+      query("/api/trend"),
+      query("/api/alerts"),
+      fetch(`/api/gamification?user_id=${state.userId}`).then((response) => {
+        if (!response.ok) throw new Error("Falha ao ler a API");
+        return response.json();
+      }),
+    ]);
+    renderGame(gamePayload);
+    if (!sum.has_data) {
+      empty.hidden = false;
+      empty.textContent =
+        "Ainda não há métricas neste período. No Mock, abra Semana ou Meses. No Davi, rode o monitor primeiro.";
+      content.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    content.hidden = false;
+    renderSummary(sum);
+    bars(anomalies, [
+      { label: "Lateral", value: Math.round(sum.seconds_bad_head_lateral / 60), suffix: " min" },
+      { label: "À frente", value: Math.round(sum.seconds_bad_forward_lean / 60), suffix: " min" },
+      { label: "Assimetria", value: Math.round(sum.seconds_bad_shoulder_asymmetry / 60), suffix: " min" },
+      { label: "Ombros elev.", value: Math.round(sum.seconds_bad_shoulder_elevation / 60), suffix: " min" },
+      { label: "Proximidade", value: Math.round(sum.seconds_bad_proximity / 60), suffix: " min" },
+    ], true);
+    distTitle.textContent = dist.kind === "week" ? "Por semana" : "Por hora do dia";
+    bars(distribution, dist.points.map((point) => ({ ...point, suffix: "%" })));
+    if (trendPayload.mode === "compare") {
+      const today = trendPayload.today_pct === null ? "sem dado hoje" : `${trendPayload.today_pct}% hoje`;
+      const week = trendPayload.week_avg_pct === null ? "sem média da semana" : `${trendPayload.week_avg_pct}% na semana`;
+      trend.textContent = `${today} · ${week}`;
+    } else {
+      bars(trend, trendPayload.points.map((point) => ({ ...point, suffix: "%" })));
+    }
+    renderAlerts(alertRows);
+  } catch (error) {
     content.hidden = true;
-    return;
+    empty.hidden = false;
+    empty.textContent =
+      "Não foi possível carregar as métricas. Rode ./down e ./up de novo para reiniciar a dashboard.";
+    console.error(error);
   }
-  empty.hidden = true;
-  content.hidden = false;
-  renderSummary(sum);
-  bars(anomalies, [
-    { label: "Pescoço", value: Math.round(sum.seconds_bad_neck / 60), suffix: " min" },
-    { label: "Ombros", value: Math.round(sum.seconds_bad_shoulders / 60), suffix: " min" },
-    { label: "Proximidade", value: Math.round(sum.seconds_bad_proximity / 60), suffix: " min" },
-  ], true);
-  distTitle.textContent = dist.kind === "week" ? "Por semana" : "Por hora do dia";
-  bars(distribution, dist.points.map((point) => ({ ...point, suffix: "%" })));
-  if (trendPayload.mode === "compare") {
-    const today = trendPayload.today_pct === null ? "sem dado hoje" : `${trendPayload.today_pct}% hoje`;
-    const week = trendPayload.week_avg_pct === null ? "sem média da semana" : `${trendPayload.week_avg_pct}% na semana`;
-    trend.textContent = `${today} · ${week}`;
-  } else {
-    bars(trend, trendPayload.points.map((point) => ({ ...point, suffix: "%" })));
-  }
-  renderAlerts(alertRows);
 }
 
 fetch("/api/users")

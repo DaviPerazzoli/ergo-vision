@@ -7,18 +7,22 @@ from ergovision.gamification.rules import recompute_user
 from ergovision.storage.db import Store
 
 
-def _minute(day: date, good: int, bad_neck: int = 0) -> dict:
-    pose = good + bad_neck
+def _minute(day: date, good: int, bad_lateral: int = 0) -> dict:
+    pose = good + bad_lateral
     return {
         "minute_start": f"{day.isoformat()}T10:00",
         "seconds_monitored": 60,
         "seconds_pose_valid": pose,
         "seconds_good_overall": good,
-        "seconds_bad_neck": bad_neck,
-        "seconds_bad_shoulders": 0,
+        "seconds_bad_head_lateral": bad_lateral,
+        "seconds_bad_forward_lean": 0,
+        "seconds_bad_shoulder_asymmetry": 0,
+        "seconds_bad_shoulder_elevation": 0,
         "seconds_bad_proximity": 0,
-        "avg_neck_angle": 10,
-        "avg_shoulder_delta": 1,
+        "avg_head_lateral_deg": 10,
+        "avg_forward_lean_delta_deg": 2,
+        "avg_shoulder_asymmetry_deg": 1,
+        "avg_ear_shoulder_ratio": 0.7,
         "avg_proximity_ratio": 1,
         "alerts_started": 0,
     }
@@ -47,9 +51,11 @@ def test_users_are_isolated(tmp_path):
     assert mock.status_code == 200
     assert mock.json()["seconds_good_overall"] == 120
     assert davi.json()["seconds_good_overall"] == 10
-    assert davi.json()["seconds_bad_neck"] == 40
+    assert davi.json()["seconds_bad_head_lateral"] == 40
     anomalies = client.get("/api/anomalies", params={"user_id": ids["mock"], "period": "today", "today": today.isoformat()}).json()
-    assert anomalies["neck"] == 10
+    assert anomalies["head_lateral"] == 10
+    assert "forward_lean" in anomalies
+    assert "shoulder_elevation" in anomalies
     assert client.get("/api/health").json()["ok"] is True
     trend = client.get("/api/trend", params={"user_id": ids["mock"], "period": "today", "today": today.isoformat()})
     assert trend.status_code == 200

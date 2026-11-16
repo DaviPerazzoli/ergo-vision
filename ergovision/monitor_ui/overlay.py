@@ -9,7 +9,16 @@ def draw_overlay(frame, points: PosePoints, metrics: FrameMetrics, lines: list[s
 
     canvas = frame.copy()
     color = (40, 160, 70)
-    if metrics.neck_bad or metrics.shoulders_bad or metrics.proximity_bad:
+    if any(
+        flag is True
+        for flag in (
+            metrics.head_lateral_bad,
+            metrics.forward_lean_bad,
+            metrics.shoulder_asymmetry_bad,
+            metrics.shoulder_elevation_bad,
+            metrics.proximity_bad,
+        )
+    ):
         color = (40, 40, 200)
     _draw_skeleton(canvas, points, color)
     _draw_text(canvas, lines)

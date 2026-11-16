@@ -19,7 +19,7 @@ Na raiz do repositório, com Python 3.12:
 
 No monitor:
 
-- `c` calibra a proximidade (sente-se na distância boa e aperte uma vez)
+- `c` calibra a postura neutra (sente-se reto, ombros relaxados, distância boa)
 - `q` fecha só o monitor. A dashboard continua em `http://127.0.0.1:8765` até você rodar `./down`
 
 `./down` encerra os dois processos se a janela ainda estiver aberta ou se a dashboard tiver ficado no ar.
@@ -39,16 +39,16 @@ A lógica (ângulos, alerta de 10 s, score, isolamento Mock/Davi e a API) já te
 O que ainda depende da sua webcam:
 
 1. `./up` e escolha **Davi**.
-2. Sente-se bem e aperte `c`. A linha de proximidade deixa de dizer "não calibrado".
-3. Incline o pescoço e segure por mais de 10 s. Deve aparecer `ALERTA: Pescoço`. Volte ao centro: `Postura corrigida`.
-4. Levante um ombro e repita. Depois aproxime o rosto da câmera até a proximidade passar de 1,35× a calibração.
+2. Sente-se reto, ombros relaxados, e aperte `c`. Inclinação à frente, ombros elevados e proximidade deixam de dizer "não calibrado".
+3. Incline o tronco/cabeça para a tela e segure >10 s. Deve aparecer alerta de inclinação à frente; o número do desvio sobe. Volte ao centro: `Postura corrigida`.
+4. Encolha os dois ombros (em direção às orelhas) e segure >10 s. Depois levante só um ombro (assimetria) e aproxime o rosto da câmera (proximidade ≥ 1,35×).
 5. Aperte `q`. Abra de novo só a dashboard (`python -m ergovision.dashboard`) e confira **Davi → Hoje**.
 6. Troque para **Mock → Semana** e **Mock → Meses**. Os números mudam e o Mock tem histórico, streak e badges. O Davi não mostra os meses do Mock.
 
 ## Onde está cada coisa
 
 - `ergovision/analysis/` — ângulos, limiares e o timer de 10 s
-- `ergovision/calibration/` — referência de proximidade do usuário
+- `ergovision/calibration/` — postura neutra (inclinação, ombros, proximidade)
 - `ergovision/storage/` — schema SQLite e consultas da dashboard
 - `ergovision/gamification/` — score, meta, streak e badges
 - `ergovision/seed.py` — meses de dados só do usuário Mock
@@ -67,7 +67,7 @@ A webcam vê você → o MediaPipe acha ombros/cabeça → regras geométricas m
 
 **Faz**
 
-- Detectar 3 problemas: pescoço inclinado, ombros desalinhados, rosto perto demais da tela
+- Detectar 5 problemas: inclinação lateral, inclinação à frente, assimetria dos ombros, ombros elevados, proximidade da tela
 - Alertar só se o problema **durar 10 segundos** (evita alerta por um bocejo)
 - Guardar métricas por usuário num banco local
 - Mostrar histórico e um score simples
@@ -84,8 +84,8 @@ A webcam vê você → o MediaPipe acha ombros/cabeça → regras geométricas m
 ## Exemplo do dia a dia
 
 1. Davi abre o monitor e escolhe o usuário **Davi** (não o Mock).
-2. Clica em **Calibrar** sentado numa distância confortável da tela.
-3. Trabalha. Se o pescoço ficar > 20° por mais de 10 s, o overlay avisa.
+2. Aperta `c` sentado reto, ombros relaxados, numa distância confortável.
+3. Trabalha. Se curvar para a tela (≥8° além do zero) ou encolher os ombros por mais de 10 s, o overlay avisa.
 4. No fim do dia, a dashboard já está em `http://127.0.0.1:8765` (ou suba de novo com `python -m ergovision.dashboard`).
 5. Selecione **Davi → Hoje** e veja o dia real.
 6. Troca para **Mock → Meses** e mostra a turma um histórico longo gerado para a demo.
@@ -104,7 +104,7 @@ Os dois usuários ficam no **mesmo** arquivo de banco, mas filtrados por `user_i
 | Peça | Papel | Analogia rápida |
 | --- | --- | --- |
 | **OpenCV** | Abre a webcam, desenha o esqueleto e a janela do monitor | A “câmera + caneta” |
-| **MediaPipe Pose** | Rede pré-treinada que devolve landmarks (ombros, orelhas…) | O “detector de articulações”; **nós não treinamos** essa rede |
+| **MediaPipe Pose** | Landmarks 2D + world 3D (ombros, orelhas, nariz; sem quadril) | O “detector de articulações”; **nós não treinamos** essa rede |
 | **Nossas regras** | Ângulos e razões + limiares | O “árbitro” que diz bom/ruim |
 | **SQLite** | Arquivo `data/ergovision.db` | Caderninho local de métricas |
 | **FastAPI + HTML/JS** | Dashboard na máquina | Página web lendo o caderninho via API local |
@@ -113,38 +113,40 @@ A dashboard **não** abre o `.db` direto no navegador (sql.js). O Python lê o b
 
 ---
 
-## As 3 anomalias (com exemplo)
+## As 5 anomalias (v1.1)
 
 Detalhe e bibliografia: [`docs/05-anomalias.md`](docs/05-anomalias.md).
 
-### 1. Pescoço — inadequado se \|ângulo\| > 20°
+### 1. Inclinação lateral — \|ângulo\| > 20° (2D)
 
-Exemplo: você baixa o queixo para ler o notebook no colo. O ângulo passa de 20°. Se isso continuar **10 s**, alerta.
+Cabeça torta no plano da foto. RULA / revisão em *Ergonomics* apontam 20° como corte ocupacional. Não mede a “corcunda”.
 
-Por quê 20°? RULA aumenta o score de flexão acima de 20°; uma revisão em *Ergonomics* aponta 20° como corte com mais evidência para risco cervical ocupacional.
+### 2. Inclinação à frente — ≥ 8° além do zero calibrado (3D)
 
-### 2. Ombros — inadequado se desnível L/R > 5°
+Curvar em direção à tela. Usa `pose_world_landmarks`. O zero é a postura reta na tecla `c`, para a tela inclinada do notebook não marcar corpo reto como ruim. Não é CVA clínico.
 
-Exemplo: um ombro fica bem mais alto que o outro (telefone no ombro, mesa torta). Acima de 5° por 10 s → alerta.
+### 3. Assimetria dos ombros — desnível L/R > 5°
 
-Por quê 5°? Em pessoas assintomáticas o desnível médio é ~1° (Raine & Twomey, 1997). 5° fica acima da variação típica. Isso **não** é o mesmo que “braço levantado” do RULA/REBA.
+Um ombro mais alto que o outro. Raine & Twomey (1997): média ~1° em assintomáticos.
 
-### 3. Proximidade — inadequado se escala ≥ 1,35× a calibração
+### 4. Ombros elevados — razão orelha–ombro ≤ 0,92× a calibração (imagem)
 
-Exemplo: você calibratou afastado. Depois encosta o rosto na tela; a cabeça parece ~35% maior no frame → alerta após 10 s.
+Os dois ombros sobem juntos (headphone). Medido em pixels da webcam; o 8% é corte relativo à postura neutra.
 
-Por quê não em cm? Webcam monocular não dá cm confiáveis sem calibração métrica pesada. A ISO 9241-303 fala em faixa de escritório (~40–75 cm); usamos calibração + razão como *proxy*.
+### 5. Proximidade — escala ≥ 1,35× a calibração
+
+Rosto perto demais da tela. Proxy geométrico alinhado à ISO 9241-303; sem cm absolutos.
 
 ---
 
 ## O que entra no banco (exemplo mental)
 
-Imagine 1 minuto em que você ficou 40 s ok, 15 s com pescoço ruim e 5 s sem pose detectada:
+Imagine 1 minuto em que você ficou 40 s ok, 15 s inclinado à frente e 5 s sem pose:
 
 - `seconds_monitored = 60`
 - `seconds_pose_valid = 55`
 - `seconds_good_overall = 40`
-- `seconds_bad_neck = 15`
+- `seconds_bad_forward_lean = 15`
 - …
 
 Tabelas: `users`, `sessions`, `minute_stats`, `alerts`, `calibration`, `daily_scores`, `badges_earned`.
@@ -162,7 +164,7 @@ Com usuário + período (**Hoje | Semana | Meses**):
 - Lista dos últimos alertas
 - Faixa de gamificação: score, streak, meta do dia, badges
 
-Exemplo de leitura na apresentação: “No Mock, a segunda-feira de manhã costuma piorar; no Davi, hoje foram X alertas de pescoço.”
+Exemplo de leitura na apresentação: “No Mock, a segunda-feira de manhã costuma piorar; no Davi, hoje foram X alertas de inclinação à frente.”
 
 Telas/API: [`docs/07-dashboard.md`](docs/07-dashboard.md).
 

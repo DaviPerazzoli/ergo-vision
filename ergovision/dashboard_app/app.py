@@ -25,11 +25,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     app.state.db_path = path
 
     def connection() -> sqlite3.Connection:
-        fresh = not path.exists()
         conn = connect(path)
-        if fresh:
-            migrate(conn)
-            ensure_users(conn)
+        migrate(conn)
+        ensure_users(conn)
         return conn
 
     def resolve_user(conn: sqlite3.Connection, user_id: int) -> sqlite3.Row:
@@ -93,8 +91,10 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             start, end = bounds(conn, user_id, period, day)
             payload = summary(conn, user_id, start, end)
             return {
-                "neck": payload["seconds_bad_neck"],
-                "shoulders": payload["seconds_bad_shoulders"],
+                "head_lateral": payload["seconds_bad_head_lateral"],
+                "forward_lean": payload["seconds_bad_forward_lean"],
+                "shoulder_asymmetry": payload["seconds_bad_shoulder_asymmetry"],
+                "shoulder_elevation": payload["seconds_bad_shoulder_elevation"],
                 "proximity": payload["seconds_bad_proximity"],
             }
         finally:

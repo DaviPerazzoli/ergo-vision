@@ -9,7 +9,7 @@ Trabalho remoto e estações improvisadas aumentam o tempo em posturas inadequad
 Protótipo local em Python que:
 
 1. Estima pose com MediaPipe a partir da webcam.
-2. Detecta três anomalias: inclinação do pescoço, assimetria dos ombros e proximidade excessiva da tela.
+2. Detecta cinco anomalias: inclinação lateral da cabeça, inclinação para a frente, assimetria dos ombros, ombros elevados e proximidade excessiva da tela.
 3. Emite alerta visual quando a condição inadequada persiste por 10 segundos.
 4. Grava métricas agregadas em SQLite, separadas por usuário simples (sem senha).
 5. Mostra histórico em uma dashboard local (Hoje / Semana / Meses).
@@ -26,7 +26,7 @@ A escolha é um seletor. Não há login nem senha: a separação existe para a a
 
 ## Relação com o plano da disciplina
 
-O plano de projeto da disciplina tratava dashboard e gamificação como **conceituais**. Neste software real eles **serão implementados** de forma simples. O núcleo de visão (três anomalias, 15 FPS, imagens só em memória, sem distância absoluta em cm) permanece alinhado ao plano.
+O plano de projeto da disciplina tratava dashboard e gamificação como **conceituais**. Neste software real eles **foram implementados** de forma simples. O núcleo de visão (anomalias posturais, 15 FPS, imagens só em memória, sem distância absoluta em cm) permanece local; a v1.1 amplia as métricas além das três vertentes iniciais do plano acadêmico.
 
 ## O que não entra
 

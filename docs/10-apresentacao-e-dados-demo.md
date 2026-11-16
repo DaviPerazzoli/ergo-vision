@@ -17,14 +17,14 @@ Os dados não se misturam: o seletor da dashboard filtra por `user_id`.
 
 ## Captura de um dia (implementação futura)
 
-1. Calibrar proximidade no usuário `davi`.
+1. Calibrar postura neutra no usuário `davi` (tecla `c`: reto, ombros relaxados).
 2. Rodar o monitor durante um dia de trabalho (pode pausar/retomar em sessões).
 3. Confirmar que só métricas foram gravadas (sem arquivos de mídia).
 4. Na véspera da apresentação, validar a aba Hoje com esse usuário.
 
 ## Roteiro sugerido na turma
 
-1. Abrir o monitor (overlay + alerta ao forçar pescoço/ombros/proximidade por >10 s).
+1. Abrir o monitor (overlay + alerta ao forçar inclinação à frente, ombros elevados, lateral, assimetria ou proximidade por >10 s).
 2. Subir com `./up` (ou, se o monitor já estiver no ar, `python -m ergovision.dashboard`).
 3. Selecionar **Davi** → **Hoje**: tempo, %, alertas, qualidade da medição.
 4. Selecionar **Mock** → **Semana** e **Meses**: tendência, breakdown por anomalia, gamificação.

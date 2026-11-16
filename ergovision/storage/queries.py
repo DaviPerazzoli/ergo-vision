@@ -48,8 +48,10 @@ def summary(conn: sqlite3.Connection, user_id: int, start: date, end: date) -> d
             COALESCE(SUM(ms.seconds_monitored), 0) AS monitored,
             COALESCE(SUM(ms.seconds_pose_valid), 0) AS pose_valid,
             COALESCE(SUM(ms.seconds_good_overall), 0) AS good_overall,
-            COALESCE(SUM(ms.seconds_bad_neck), 0) AS bad_neck,
-            COALESCE(SUM(ms.seconds_bad_shoulders), 0) AS bad_shoulders,
+            COALESCE(SUM(ms.seconds_bad_head_lateral), 0) AS bad_head_lateral,
+            COALESCE(SUM(ms.seconds_bad_forward_lean), 0) AS bad_forward_lean,
+            COALESCE(SUM(ms.seconds_bad_shoulder_asymmetry), 0) AS bad_shoulder_asymmetry,
+            COALESCE(SUM(ms.seconds_bad_shoulder_elevation), 0) AS bad_shoulder_elevation,
             COALESCE(SUM(ms.seconds_bad_proximity), 0) AS bad_proximity
         FROM minute_stats ms
         JOIN sessions s ON s.id = ms.session_id
@@ -83,8 +85,10 @@ def summary(conn: sqlite3.Connection, user_id: int, start: date, end: date) -> d
         "seconds_monitored": monitored,
         "seconds_pose_valid": pose_valid,
         "seconds_good_overall": good,
-        "seconds_bad_neck": int(row["bad_neck"]),
-        "seconds_bad_shoulders": int(row["bad_shoulders"]),
+        "seconds_bad_head_lateral": int(row["bad_head_lateral"]),
+        "seconds_bad_forward_lean": int(row["bad_forward_lean"]),
+        "seconds_bad_shoulder_asymmetry": int(row["bad_shoulder_asymmetry"]),
+        "seconds_bad_shoulder_elevation": int(row["bad_shoulder_elevation"]),
         "seconds_bad_proximity": int(row["bad_proximity"]),
         "good_posture_pct": round(good_pct, 1),
         "pose_quality_pct": round(quality, 1),
@@ -183,11 +187,12 @@ def recent_alerts(conn: sqlite3.Connection, user_id: int, start: date, end: date
         """,
         (user_id, start.isoformat(), end.isoformat(), limit),
     ).fetchall()
-    labels = {"neck": "Pescoço", "shoulders": "Ombros", "proximity": "Proximidade"}
+    from ergovision.analysis.persistence import ANOMALY_LABELS
+
     return [
         {
             "anomaly": row["anomaly"],
-            "label": labels.get(row["anomaly"], row["anomaly"]),
+            "label": ANOMALY_LABELS.get(row["anomaly"], row["anomaly"]),
             "started_at": row["started_at"],
             "duration_s": None if row["duration_s"] is None else round(float(row["duration_s"]), 1),
         }

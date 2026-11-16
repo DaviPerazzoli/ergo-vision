@@ -16,7 +16,7 @@ ergovision/
   capture/          # OpenCV: webcam, resize 640x480
   pose/             # MediaPipe Pose: landmarks
   analysis/         # 3 anomalias + timer de 10 s
-  calibration/      # referência de proximidade por usuário
+  calibration/      # postura neutra (inclinação, ombros, proximidade)
   storage/          # SQLite: schema, leitura e escrita
   monitor_ui/       # janela OpenCV + escolha de usuário
   gamification/     # score, meta, streak, badges
@@ -34,7 +34,7 @@ docs/               # esta documentação
 flowchart TD
   webcam[Webcam] --> capture[capture OpenCV]
   capture --> pose[pose MediaPipe]
-  pose --> analysis[analysis 3 vertentes]
+  pose --> analysis[analysis 5 anomalias]
   calib[calibration do usuario] --> analysis
   userPick[Usuario no monitor] --> storage[storage SQLite]
   analysis --> storage
@@ -55,7 +55,7 @@ flowchart TD
 | `capture` | Abrir câmera, ler frames, redimensionar, nunca persistir imagem |
 | `pose` | Inferência MediaPipe e lista de landmarks com confiança |
 | `analysis` | Ângulos/razões, comparação com limiares, timers de persistência |
-| `calibration` | Gravar e ler `proximity_reference` ativa do usuário |
+| `calibration` | Gravar e ler a postura neutra ativa (zero da inclinação, razão orelha–ombro, proximidade) |
 | `storage` | Criar schema, sessões, minutos, alertas, scores |
 | `monitor_ui` | Overlay, alerta, seletor de usuário, botão calibrar |
 | `gamification` | Recalcular score/meta/streak/badges ao fechar o dia/sessão |

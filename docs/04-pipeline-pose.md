@@ -7,8 +7,8 @@
    - OpenCV captura e redimensiona para **640×480**.
    - MediaPipe estima landmarks.
    - Se a pose for inválida (landmarks essenciais ausentes ou confiança baixa), o instante conta só em `seconds_monitored`, **não** em boa nem em ruim, e não entra em `seconds_pose_valid`.
-   - Se a pose for válida, `analysis` calcula as três métricas, classifica adequado/inadequado e atualiza timers de 10 s.
-   - Overlay na janela: esqueleto, estado por vertente, alerta se disparado, score do dia (discreto).
+   - Se a pose for válida, `analysis` calcula as cinco métricas (2D + world 3D), suaviza as 3D (~0,5 s), classifica adequado/inadequado e atualiza timers de 10 s.
+   - Overlay na janela: esqueleto, estado por anomalia, ângulo/desvio da inclinação à frente, alerta se disparado, score do dia (discreto).
 3. A cada minuto civil, grava (ou atualiza) uma linha em `minute_stats`.
 4. Ao iniciar/encerrar alerta, grava em `alerts`.
 5. Ao encerrar a sessão (ou ao fechar o dia), `gamification` atualiza `daily_scores` e `badges_earned`.
@@ -27,14 +27,14 @@ Medir FPS pelo tempo do loop completo processado (não só a inferência isolada
 
 ## Calibração no fluxo
 
-Ação “Calibrar proximidade” no monitor (com usuário já escolhido):
+Tecla `c` no monitor (“calibrar postura neutra”), sentado reto e com ombros relaxados:
 
-- exige pose válida;
-- calcula a escala de referência atual;
+- exige pose válida e ombros visíveis;
+- grava largura dos ombros (proximidade), ângulo sagital ombro→orelha como zero da inclinação à frente (eixo definido pelo nariz), e razão orelha–ombro em pixels da imagem;
 - desativa calibrações anteriores daquele usuário (`is_active = 0`);
 - grava nova linha ativa em `calibration`.
 
-Sem calibração ativa, a vertente de proximidade não dispara alerta (ou fica em estado “não calibrado” no overlay); as outras duas vertentes seguem normais.
+Sem calibração, proximidade, inclinação à frente e ombros elevados ficam “não calibrado” e não alertam. Inclinação lateral e assimetria dos ombros seguem ativas. O Pose Landmarker devolve `pose_landmarks` (imagem) e `pose_world_landmarks` (metros); só nariz, orelhas e ombros são lidos — sem quadril.
 
 ## Tratamento de captura inválida
 
