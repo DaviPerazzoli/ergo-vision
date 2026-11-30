@@ -298,7 +298,7 @@ def evaluate_pose(
                     lean = smoother.update("forward_lean", raw_lean, dt)
                 if calibration is not None and calibration.has_forward_lean and lean is not None:
                     lean_delta = lean - float(calibration.forward_lean_zero_deg)
-                    lean_bad = lean_delta >= FORWARD_LEAN_DELTA_DEG
+                    lean_bad = abs(lean_delta) >= FORWARD_LEAN_DELTA_DEG
 
     nose_img = points.nose if points.nose and points.nose.usable() else None
     if nose_img is not None:

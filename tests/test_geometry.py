@@ -54,7 +54,7 @@ def test_thresholds_match_docs():
     assert SHOULDER_TILT_DEG == 5
     assert FORWARD_LEAN_DELTA_DEG == 8
     assert SHOULDER_RAISE_RATIO == 0.96
-    assert PROXIMITY_RATIO == 1.35
+    assert PROXIMITY_RATIO == 1.20
 
 
 def test_forward_lean_increases_when_head_moves_toward_camera():
@@ -158,6 +158,12 @@ def test_forward_lean_bad_at_eight_degrees_delta():
     assert bad.forward_lean_delta_deg is not None
     assert bad.forward_lean_delta_deg >= FORWARD_LEAN_DELTA_DEG
     assert bad.forward_lean_bad is True
+    # A webcam de cima empurra o desvio para o negativo; o módulo também marca.
+    backward = _pose(world=True, lean_z=0.028)
+    negative = evaluate_pose(backward, calib)
+    assert negative.forward_lean_delta_deg is not None
+    assert negative.forward_lean_delta_deg <= -FORWARD_LEAN_DELTA_DEG
+    assert negative.forward_lean_bad is True
 
 
 def test_shoulder_elevation_bad_at_four_percent_shrink():
@@ -183,11 +189,17 @@ def test_shoulder_elevation_bad_at_four_percent_shrink():
 
 
 def test_proximity_uses_calibration_ratio():
-    close = evaluate_pose(_pose(span=270), CalibrationRef(200))
-    assert close.proximity_ratio == 1.35
+    close = evaluate_pose(_pose(span=240), CalibrationRef(200))
+    assert close.proximity_ratio == 1.2
     assert close.proximity_bad is True
+    nearer = evaluate_pose(_pose(span=270), CalibrationRef(200))
+    assert nearer.proximity_ratio == 1.35
+    assert nearer.proximity_bad is True
     same = evaluate_pose(_pose(span=200), CalibrationRef(200))
     assert same.proximity_bad is False
+    slight = evaluate_pose(_pose(span=230), CalibrationRef(200))
+    assert slight.proximity_ratio == 1.15
+    assert slight.proximity_bad is False
 
 
 def test_without_calibration_proximity_does_not_block_good_posture():

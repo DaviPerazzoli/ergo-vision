@@ -6,7 +6,7 @@ Use este arquivo só como lembrete ultracurto; o detalhe normativo continua em `
 
 ## Lembretes
 
-- 5 anomalias (v1.1): lateral > 20°; à frente ≥ 8° além do zero calibrado; assimetria > 5°; ombros elevados ≤ 0,96× calibração (nariz–ombro na imagem); proximidade ≥ 1,35×; alerta após 10 s
+- 5 anomalias (v1.1): lateral > 20°; à frente |desvio| ≥ 8° do zero calibrado; assimetria > 5°; ombros elevados ≤ 0,96× calibração (nariz–ombro na imagem); proximidade ≥ 1,20×; alerta após 10 s
 - Tecla `c` zera a inclinação (tela do notebook), a razão nariz–ombro e a proximidade; sem calibração essas três ficam inativas
 - Inclinação à frente em world 3D; elevação na imagem; EMA 0,5 s; sem quadril
 - Alerta: texto na janela sempre; notificação silenciosa (Linux/Windows) só se ligada ao iniciar a câmera

@@ -54,7 +54,7 @@ Overlay mostra o desvio em relação ao zero e o ângulo absoluto.
 
 ### Limiar
 
-**Inadequado se `ângulo_atual − zero_calibrado ≥ 8°`.** Sem calibração, inativa. O MediaPipe subestima a flexão sagital na webcam; 8° é o corte operacional após calibração.
+**Inadequado se `|ângulo_atual − zero_calibrado| ≥ 8°`.** Sem calibração, inativa. O desvio vale nos dois sentidos: com a lente olhando de cima, ir para a tela faz o número na tela cair (fica negativo) em vez de subir. O MediaPipe subestima a flexão sagital na webcam; 8° é o corte operacional após calibração.
 
 ### Fundamentação
 
@@ -62,7 +62,7 @@ Overlay mostra o desvio em relação ao zero e o ângulo absoluto.
 | --- | --- |
 | OSHA eTools — computer workstation | Cabeça/pescoço em linha com o torso; orelhas sobre os ombros, sem ir para a frente |
 | CVA &lt; ~50° (Physiopedia; Ghamkhar & Kahlaee) | Corte clínico clássico de cabeça anteriorizada — usado só como **motivação** do que medir, não como valor exibido |
-| Webcam monocular | Corte operacional = desvio da postura neutra calibrada (8°), não grau clínico absoluto |
+| Webcam monocular | Corte operacional = \|desvio\| ≥ 8° da postura neutra calibrada, não grau clínico absoluto |
 
 **Referências:** https://www.osha.gov/etools/computer-workstations/checklists/evaluation ; https://www.physio-pedia.com/Craniovertebral_angle ; Ghamkhar & Kahlaee, revisão em https://pmc.ncbi.nlm.nih.gov/articles/PMC11012400/
 
@@ -114,11 +114,11 @@ OSHA e HSE pedem ombros **relaxados**, não elevados/encolhidos, sem um grau uni
 
 ### Limiar
 
-**Inadequado se `ratio ≥ 1,35`.** Sem calibração, inativa.
+**Inadequado se `ratio ≥ 1,20`.** Sem calibração, inativa.
 
 ### Fundamentação
 
-ISO 9241-303: distância de projeto tipicamente 400–750 mm (mínimo 300 mm). O 1,35 é proxy geométrico de “saiu da banda calibrada em direção à tela”, não um telêmetro.
+ISO 9241-303: distância de projeto tipicamente 400–750 mm (mínimo 300 mm). O 1,20 é proxy geométrico de “saiu da banda calibrada em direção à tela” (ombros 20% mais largos na imagem), não um telêmetro. O 1,35 exigia aproximar o rosto até quase preencher o quadro.
 
 **Referência:** ISO 9241-303:2011.
 
@@ -135,9 +135,9 @@ Antes do limiar, `forward_lean` e a razão orelha–ombro passam por média expo
 | Anomalia | Condição inadequada | Calibração |
 | --- | --- | --- |
 | `head_lateral` | `\|ângulo\| > 20°` | Não |
-| `forward_lean` | desvio ≥ 8° à frente do zero | Sim |
+| `forward_lean` | \|desvio\| ≥ 8° do zero | Sim |
 | `shoulder_asymmetry` | `\|desnível\| > 5°` | Não |
 | `shoulder_elevation` | razão nariz–ombro ≤ 0,96 × referência (imagem) | Sim |
-| `proximity` | ratio ≥ 1,35 | Sim |
+| `proximity` | ratio ≥ 1,20 | Sim |
 
 Constantes no código: `HEAD_LATERAL_DEG`, `FORWARD_LEAN_DELTA_DEG`, `SHOULDER_ASYMMETRY_DEG`, `SHOULDER_RAISE_RATIO`, `PROXIMITY_RATIO`, `ALERT_PERSISTENCE_S = 10`, `SMOOTH_HALF_LIFE_S = 0.5`.

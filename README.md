@@ -43,7 +43,7 @@ O que ainda depende da sua webcam:
 1. `./up`, na página escolha **Davi** e **Iniciar câmera** (ligue notificações se quiser).
 2. Sente-se reto, ombros relaxados, e aperte `c`. Inclinação à frente, ombros elevados e proximidade deixam de dizer "não calibrado".
 3. Incline o tronco/cabeça para a tela e segure >10 s. Deve aparecer alerta na janela; com notificações ligadas, também um aviso silencioso do sistema. Volte ao centro: `Postura corrigida`.
-4. Encolha os dois ombros e olhe `% da calibração` no overlay; abaixo de ~96% por >10 s deve alertar. Depois levante só um ombro (assimetria) e aproxime o rosto (proximidade ≥ 1,35×).
+4. Encolha os dois ombros e olhe `% da calibração` no overlay; abaixo de ~96% por >10 s deve alertar. Depois levante só um ombro (assimetria) e aproxime o rosto (proximidade ≥ 1,20×).
 5. Pare a câmera (`q` ou o botão na página) e confira **Davi → Hoje**.
 6. Troque para **Mock → Semana** e **Mock → Meses**. Os números mudam e o Mock tem histórico, streak e badges.
 
@@ -87,7 +87,7 @@ A webcam vê você → o MediaPipe acha ombros/cabeça → regras geométricas m
 
 1. Davi abre a dashboard, escolhe o usuário **Davi** e inicia a câmera.
 2. Aperta `c` sentado reto, ombros relaxados, numa distância confortável.
-3. Trabalha. Se curvar para a tela (≥8° além do zero) ou encolher os ombros por mais de 10 s, o overlay avisa.
+3. Trabalha. Se sair do neutro na inclinação (|desvio| ≥ 8°) ou encolher os ombros por mais de 10 s, o overlay avisa.
 4. No fim do dia, a dashboard já está em `http://127.0.0.1:8765` (ou suba de novo com `python -m ergovision.dashboard`).
 5. Selecione **Davi → Hoje** e veja o dia real.
 6. Troca para **Mock → Meses** e mostra a turma um histórico longo gerado para a demo.
@@ -123,7 +123,7 @@ Detalhe e bibliografia: [`docs/05-anomalias.md`](docs/05-anomalias.md).
 
 Cabeça torta no plano da foto. RULA / revisão em *Ergonomics* apontam 20° como corte ocupacional. Não mede a “corcunda”.
 
-### 2. Inclinação à frente — ≥ 8° além do zero calibrado (3D)
+### 2. Inclinação à frente — |desvio| ≥ 8° do zero calibrado (3D)
 
 Curvar em direção à tela. Usa `pose_world_landmarks`. O zero é a postura reta na tecla `c`, para a tela inclinada do notebook não marcar corpo reto como ruim. Não é CVA clínico.
 
@@ -135,7 +135,7 @@ Um ombro mais alto que o outro. Raine & Twomey (1997): média ~1° em assintomá
 
 Os dois ombros sobem juntos (headphone). Medido em pixels (nariz → ombros); o 4% é corte relativo à postura neutra. O overlay mostra `% da calibração`.
 
-### 5. Proximidade — escala ≥ 1,35× a calibração
+### 5. Proximidade — escala ≥ 1,20× a calibração
 
 Rosto perto demais da tela. Proxy geométrico alinhado à ISO 9241-303; sem cm absolutos.
 

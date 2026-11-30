@@ -18,6 +18,7 @@ Comece pelo [`../README.md`](../README.md) (visão geral com exemplos). Depois u
 | [08-gamificacao.md](08-gamificacao.md) | Score, meta, streak e badges |
 | [09-privacidade-e-limites.md](09-privacidade-e-limites.md) | Privacidade e fora de escopo |
 | [10-apresentacao-e-dados-demo.md](10-apresentacao-e-dados-demo.md) | Usuários mock/davi e roteiro de demo |
+| [demo.md](demo.md) | Roteiro do vídeo: o que mostrar e o que falar |
 
 ## Fluxo em uma frase
 
